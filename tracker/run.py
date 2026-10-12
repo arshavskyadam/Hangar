@@ -262,6 +262,9 @@ def run_person(person, raw, today, offline, morning):
     history = load_json(data / "history.json", {})
 
     if offline:
+        if not previous:
+            print(f"=== {person['display_name']} === no saved data yet; run without --offline first")
+            return None
         latest, found = previous, []
     else:
         latest = scrape(person["name_key"], raw=raw, end_grades=person.get("end_time_grades", []),
