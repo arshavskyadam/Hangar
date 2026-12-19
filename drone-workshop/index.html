@@ -1,0 +1,2162 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>סדנת הרחפנים</title>
+<meta name="claude:search" content="משחק תלת־ממד בעברית שבו מנהלים סדנת רחפנים: לקוחות מזמינים רחפן עם תקציב ודרישות, השחקן קונה מנועים, מדחפים, סוללות ובקרים מקטלוג גדול, בודק על מעמד דחף ומטיס טיסת ניסיון. במעבדת התיקונים מוצאים תקלות עם מולטימטר. סימולטור הנדסה, חשמל ואלקטרוניקה בסגנון משחק ניהול סדנה.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#121417">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="סדנת רחפנים">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#121417;--panel:rgba(18,20,24,.9);--line:rgba(255,255,255,.12);--ink:#f3f1ec;--mute:#a7adb5;--acc:#ff5a1f;--sky:#8fd3ff;--ok:#3ddc84;--bad:#ff5252;--warn:#ffc44d}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Heebo,"Segoe UI",Arial,sans-serif;overflow:hidden}
+button,select{font:inherit;color:inherit}
+button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);padding:8px 14px;cursor:pointer;font-weight:600}
+button:hover{background:rgba(255,255,255,.12)}
+button:focus-visible,select:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+button.primary{background:var(--acc);border-color:var(--acc);color:#1a0b04;font-weight:800}
+button.primary:hover{background:#ff7440}
+button.ghost{background:transparent}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+#hudbar{position:fixed;top:0;inset-inline:0;display:flex;align-items:center;gap:12px;padding:10px max(16px,env(safe-area-inset-right)) 10px max(16px,env(safe-area-inset-left));padding-top:max(10px,env(safe-area-inset-top));background:linear-gradient(rgba(10,11,13,.85),rgba(10,11,13,0));pointer-events:none;z-index:5;transition:opacity .4s}
+#hudbar.dim{opacity:.55}
+#hudbar>*{pointer-events:auto}
+.logo{font-weight:900;font-size:20px;letter-spacing:-.3px;margin-inline-end:auto;display:flex;align-items:center;gap:10px}
+.logo i{width:30px;height:30px;border-radius:9px;background:var(--acc);display:inline-grid;place-items:center;font-style:normal;color:#1a0b04;font-size:17px}
+.stat{background:rgba(255,255,255,.08);border:1px solid var(--line);border-radius:12px;padding:6px 12px;font-weight:800;white-space:nowrap}
+.stat small{color:var(--mute);font-weight:500;margin-inline-start:4px}
+@media(max-width:520px){.logo span{display:none}}
+#resetBtn{min-height:36px;padding:4px 10px;font-size:14px}
+#sheet{position:fixed;z-index:4;background:var(--panel);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);overflow:auto;overscroll-behavior:contain}
+@media(min-width:820px){#sheet{top:70px;bottom:16px;inset-inline-start:16px;width:410px;border-radius:20px;padding:18px}}
+@media(max-width:819px){#sheet{inset-inline:0;bottom:0;max-height:52%;border-radius:20px 20px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom))}}
+h2{font-size:24px;line-height:1.1;margin:2px 0 12px;font-weight:900}
+h3{font-size:15px;color:var(--mute);margin:18px 0 8px;font-weight:700}
+.card{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px;background:rgba(255,255,255,.04)}
+.card.job{border-color:rgba(255,90,31,.5);background:linear-gradient(135deg,rgba(255,90,31,.16),rgba(255,255,255,.02))}
+.who{color:var(--mute);font-size:14px}
+.task{font-weight:700;font-size:17px;margin:2px 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{font-size:13px;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.08);border:1px solid var(--line);white-space:nowrap}
+.chip.acc{border-color:var(--sky);color:var(--sky)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px}
+.pay{font-weight:900;font-size:20px}
+.pay small{font-size:13px;color:var(--mute);font-weight:500}
+.jobhead{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+.slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.slot{display:flex;flex-direction:column;align-items:flex-start;text-align:start;padding:8px 12px;border-style:dashed}
+.slot.full{border-style:solid;border-color:rgba(143,211,255,.45);background:rgba(143,211,255,.08)}
+.slot .sl{font-size:12px;color:var(--mute);font-weight:500}
+.slot .sv{font-size:14px;line-height:1.25}
+.meters,.readout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.readout{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
+.meters div,.readout div{background:rgba(0,0,0,.35);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.meters b,.readout b{display:block;font-size:22px;font-weight:900;font-variant-numeric:tabular-nums;direction:ltr;text-align:right}
+.meters span,.readout span{font-size:12px;color:var(--mute)}
+.screws{display:flex;align-items:center;justify-content:space-between;gap:8px;background:rgba(143,211,255,.08);border:1px solid rgba(143,211,255,.3);border-radius:12px;padding:6px 6px 6px 12px;margin:8px 0;font-size:14px}
+.screws .ok{color:var(--ok)}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.actions button{flex:1 1 auto}
+#shop{position:fixed;z-index:6;inset:0;background:rgba(10,11,13,.7);display:flex;justify-content:flex-start}
+#shop[hidden]{display:none}
+#shop{padding:0}
+#shop>*{}
+.shopwrap{}
+#shop{overflow:auto}
+#shop{backdrop-filter:blur(4px)}
+#shop .items,#shop .tabs,#shop .sortrow,#shop .shophead{max-width:640px}
+#shop{padding:max(16px,env(safe-area-inset-top)) 16px 24px;display:block}
+.shophead{display:flex;justify-content:space-between;align-items:center}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}
+.tab{flex:none;min-height:40px}
+.tab.on{background:var(--ink);color:#111;border-color:var(--ink)}
+.sortrow{display:flex;gap:8px;align-items:center;margin:8px 0}
+select{min-height:40px;border-radius:10px;background:#1d2025;border:1px solid var(--line);padding:4px 10px;font-size:16px}
+.item{background:#191c21;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:8px}
+.item.on{border-color:var(--sky)}
+.ititle{font-weight:800;font-size:17px;direction:rtl}
+.have{font-size:12px;background:var(--sky);color:#062033;border-radius:999px;padding:2px 8px;margin-inline-start:6px;font-weight:700}
+.note{font-size:13px;color:var(--mute)}
+.mounted{color:var(--sky);font-weight:800}
+#modal{position:fixed;inset:0;z-index:8;background:rgba(5,6,8,.6);display:grid;place-items:center;padding:16px}
+#modal[hidden]{display:none}
+.mbox{background:#17191d;border:1px solid var(--line);border-radius:22px;padding:22px;width:min(520px,100%);max-height:86vh;overflow:auto;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+#modalBtns{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+#modalBtns button{flex:1}
+.warn{color:var(--warn)}
+.small{font-size:13px;color:var(--mute)}
+.hint{background:rgba(143,211,255,.08);border-inline-start:3px solid var(--sky);padding:8px 12px;border-radius:8px}
+.checks{list-style:none;padding:0;margin:8px 0}
+.checks li{padding:6px 0;border-bottom:1px solid var(--line);font-weight:600}
+.checks li.ok::before{content:"✓ ";color:var(--ok);font-weight:900}
+.checks li.no::before{content:"✗ ";color:var(--bad);font-weight:900}
+.profit{font-size:22px;font-weight:900;color:var(--ok)}
+.pick{display:grid;gap:8px}
+.toggles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+.tog.on{border-color:var(--ok);background:rgba(61,220,132,.12)}
+.meter{background:#0d0f12;border:1px solid var(--line);border-radius:16px;padding:10px}
+.modes,.groups,.pts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.mode,.grp,.pt{min-height:40px;padding:4px 10px;font-size:14px}
+.mode.on{background:#f0a21c;border-color:#f0a21c;color:#1d1300}
+.grp.on{border-color:var(--sky);color:var(--sky)}
+.pt{direction:ltr;font-variant-numeric:tabular-nums}
+.pt.red{background:#c4231c;border-color:#c4231c}
+.pt.blk{background:#000;border-color:#888}
+.probes{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pr{font-size:14px;padding:4px 10px;border-radius:8px;direction:ltr}
+.pr.r{background:rgba(196,35,28,.3)}.pr.b{background:rgba(255,255,255,.1)}
+.probes button{min-height:36px;margin-inline-start:auto}
+.reading{margin-top:8px;font:700 18px/1.3 "Courier New",monospace;color:#c9f5b0;background:#06140a;border-radius:10px;padding:10px;direction:ltr;text-align:left;min-height:46px;font-family:Heebo,monospace}
+#tele{position:fixed;z-index:4;bottom:max(16px,env(safe-area-inset-bottom));inset-inline:16px;display:flex;justify-content:center;gap:10px;pointer-events:none}
+#tele div{background:rgba(10,11,13,.75);border:1px solid var(--line);border-radius:14px;padding:8px 16px;font-size:14px;color:var(--mute)}
+#tele b{font-size:26px;color:var(--ink);margin-inline-end:4px;font-variant-numeric:tabular-nums}
+#toast{position:fixed;z-index:9;top:76px;left:50%;transform:translate(-50%,-20px);opacity:0;background:#f3f1ec;color:#111;padding:10px 18px;border-radius:12px;font-weight:700;transition:.25s;pointer-events:none;max-width:90vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast.bad{background:var(--bad);color:#fff}
+#loading{position:fixed;inset:0;z-index:20;background:#121417;display:grid;place-items:center;text-align:center}
+#loading h1{font-size:44px;font-weight:900;margin:0;line-height:1.05}
+#loading p{color:var(--mute);max-width:520px;margin-inline:auto;padding:0 20px}
+.slowhint{opacity:0;animation:slowshow .4s 8s forwards}
+@keyframes slowshow{to{opacity:1}}
+#loading.err .slowhint{display:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="loading"><div><h1>סדנת הרחפנים</h1><p id="loadMsg">טוען את הסדנה…</p><p class="slowhint">אם המסך נשאר כך, פתחו את המשחק מהקישור בצ׳אט. כשפותחים אותו כקובץ בטלפון, המשחק לא יכול לרוץ.</p><button id="retryBtn" hidden onclick="location.reload()">לנסות שוב</button></div></div>
+<div id="stage"></div>
+<header id="hudbar"><div class="logo"><i>✦</i><span>סדנת הרחפנים</span></div><span class="stat" id="money">0 ₪</span><span class="stat">★ <span id="rep">0</span></span><button id="vrBtn" hidden>כניסה ל-VR</button><button class="ghost" id="resetBtn">מחדש</button></header>
+<aside id="sheet"><section id="board"></section><section id="build" hidden></section><section id="repair" hidden></section></aside>
+<div id="shop" hidden></div>
+<div id="tele" hidden></div>
+<div id="toast" role="status"></div>
+<div id="modal" hidden><div class="mbox"><div id="modalBody"></div><div id="modalBtns"></div></div></div>
+<script>
+window.__loadFail = function (msg) {
+  var l = document.getElementById('loading'); if (!l || l.hidden) return;
+  l.className = 'err'; document.getElementById('loadMsg').textContent = msg; document.getElementById('retryBtn').hidden = false;
+};
+window.__libErr = function (n) { window.__loadFail('לא הצלחתי לטעון את מנוע התלת־ממד (' + n + '). בדקו את החיבור לאינטרנט ונסו שוב.'); };
+window.addEventListener('error', function (e) { if (!window.__booted) window.__loadFail('משהו נכשל בטעינה: ' + (e.message || 'שגיאה לא ידועה')); });
+setTimeout(function () { if (!window.__booted) window.__loadFail('הטעינה לוקחת יותר מדי זמן. בדקו את החיבור לאינטרנט ונסו שוב.'); }, 25000);
+</script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js" onerror="__libErr('three')"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js" onerror="__libErr('OrbitControls')"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js" onerror="__libErr('RoomEnvironment')"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/objects/Sky.js" onerror="__libErr('Sky')"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/geometries/RoundedBoxGeometry.js" onerror="__libErr('RoundedBoxGeometry')"></script>
+<script>
+// ===== קטלוג הרכיבים, ההזמנות והתקלות =====
+// ערכים טיפוסיים לפי מפרטי יצרנים נפוצים. מחירים בש"ח, משקלים בגרמים.
+// mount: גודל תושבת מנוע (16/19/25/30 מ"מ), maxProp: קוטר מדחף מקסימלי באינץ'.
+
+var CATALOG = (function () {
+  var P = [];
+  function add(o) { P.push(o); }
+
+  // ---------- שלדות ----------
+  [
+    ['FR-3', 'שלד מיקרו 3 אינץ\'', 3, 16, 48, 650, 95, 'קשיח וקל, לרחפנים קטנים בתוך מבנים'],
+    ['FR-5L', 'שלד 5 אינץ\' קל', 5, 19, 108, 1100, 160, 'זרועות 4 מ"מ, קל מאוד, פחות עמיד בהתרסקות'],
+    ['FR-5H', 'שלד 5 אינץ\' חזק', 5, 19, 142, 1400, 260, 'זרועות 6 מ"מ, עמיד, כבד יותר'],
+    ['FR-6', 'שלד 6 אינץ\' טווח', 6, 19, 155, 1500, 280, 'ארוך, מקום לסוללה גדולה ו-GPS'],
+    ['FR-7', 'שלד 7 אינץ\' טווח ארוך', 7, 19, 192, 1900, 340, 'ליוון רחוק, מקום ל-GPS ולסוללת ליתיום-יון'],
+    ['FR-10', 'שלד 10 אינץ\' נשיאה', 10, 25, 390, 3800, 520, 'צינורות פחמן, מתאים למטען בינוני'],
+    ['FR-13', 'שלד 13 אינץ\' משלוחים', 13, 30, 720, 7000, 990, 'זרועות מתקפלות, תא מטען'],
+    ['FR-15', 'שלד 15 אינץ\' מקצועי', 15, 30, 980, 9500, 1450, 'שלד מקצועי לצילום כבד ולמשלוחים'],
+    ['FR-22', 'שלד 22 אינץ\' חקלאי', 22, 40, 2600, 26000, 3900, 'שלד חקלאי עם מיכל ריסוס, זרועות 30 מ"מ']
+  ].forEach(function (r) {
+    add({ id: r[0], cat: 'frame', name: r[1], maxProp: r[2], mount: r[3], w: r[4], maxAUW: r[5], price: r[6], note: r[7] });
+  });
+
+  // ---------- מנועים ----------
+  // id, name, stator, KV, w, Imax, cellsMin, cellsMax, R(ohm), I0(A), mount, price, note
+  [
+    ['M1404-38', '1404 3800KV', 1404, 3800, 9, 16, 3, 4, 0.20, 0.6, 16, 65, ''],
+    ['M1404-27', '1404 2750KV', 1404, 2750, 9, 14, 4, 6, 0.32, 0.4, 16, 65, ''],
+    ['M2207-19', '2207 1960KV', 2207, 1960, 32, 40, 4, 6, 0.060, 1.2, 19, 95, ''],
+    ['M2207-25', '2207 2550KV', 2207, 2550, 32, 48, 3, 4, 0.042, 1.6, 19, 95, ''],
+    ['M2207-17B', '2207 1750KV זול', 2207, 1750, 36, 35, 4, 6, 0.085, 1.4, 19, 62, 'סליל פחות איכותי, התנגדות גבוהה יותר'],
+    ['M2306-17', '2306 1750KV', 2306, 1750, 30, 38, 6, 6, 0.065, 1.0, 19, 110, ''],
+    ['M2306-24', '2306 2450KV', 2306, 2450, 31, 45, 4, 4, 0.045, 1.5, 19, 110, ''],
+    ['M2306-19P', '2306.5 1950KV פרימיום', 2306, 1950, 33, 50, 6, 6, 0.050, 1.1, 19, 155, 'מגנטים חזקים, יעילות גבוהה'],
+    ['M2507-15', '2507 1500KV', 2507, 1500, 40, 40, 4, 6, 0.070, 1.0, 19, 125, ''],
+    ['M2806-13', '2806.5 1300KV', 2806, 1300, 48, 40, 6, 6, 0.080, 0.9, 19, 140, 'מומנט גבוה למדחפים של 7 אינץ\''],
+    ['M2807-17', '2807 1700KV', 2807, 1700, 50, 45, 4, 6, 0.065, 1.2, 19, 150, ''],
+    ['M3115-9', '3115 900KV', 3115, 900, 78, 50, 6, 6, 0.070, 1.0, 25, 210, ''],
+    ['M3115-9B', '3115 900KV זול', 3115, 900, 84, 42, 6, 6, 0.095, 1.3, 25, 150, ''],
+    ['M3115-64', '3115 640KV', 3115, 640, 78, 40, 6, 8, 0.110, 0.7, 25, 210, ''],
+    ['M4108-60', '4108 600KV', 4108, 600, 92, 30, 4, 6, 0.120, 0.6, 25, 230, ''],
+    ['M4114-32', '4114 320KV', 4114, 320, 125, 30, 6, 12, 0.180, 0.5, 25, 320, 'למדחפים גדולים במתח גבוה'],
+    ['M5010-75', '5010 750KV', 5010, 750, 145, 40, 4, 6, 0.060, 1.1, 30, 340, ''],
+    ['M5010-36', '5010 360KV', 5010, 360, 155, 35, 6, 8, 0.110, 0.6, 30, 360, ''],
+    ['M5015-34', '5015 340KV', 5015, 340, 195, 40, 6, 12, 0.090, 0.7, 30, 450, ''],
+    ['M6215-17', '6215 170KV', 6215, 170, 330, 45, 12, 12, 0.140, 0.6, 40, 750, 'מנוע הרמה כבד'],
+    ['M8318-10', '8318 100KV', 8318, 100, 640, 50, 12, 14, 0.110, 0.8, 40, 1350, 'מנוע חקלאי, מומנט עצום']
+  ].forEach(function (r) {
+    add({ id: r[0], cat: 'motor', name: r[1], stator: r[2], kv: r[3], w: r[4], imax: r[5], cMin: r[6], cMax: r[7], R: r[8], I0: r[9], mount: r[10], price: r[11], note: r[12] });
+  });
+
+  // ---------- מדחפים (סט של 4) ----------
+  // id, name, D(in), pitch(in), blades, w(g each), maxRPM, material, price
+  [
+    ['P3x3', '3x3 תלת-להבי', 3, 3, 3, 1.6, 45000, 'פלסטיק', 18],
+    ['P5x3', '5x3 תלת-להבי', 5, 3, 3, 3.6, 38000, 'פוליקרבונט', 20],
+    ['P5x43', '5x4.3 תלת-להבי', 5, 4.3, 3, 4.2, 38000, 'פוליקרבונט', 20],
+    ['P51x51', '5.1x5.1 תלת-להבי', 5.1, 5.1, 3, 4.6, 37000, 'פוליקרבונט', 22],
+    ['P6x3', '6x3 תלת-להבי', 6, 3, 3, 5.2, 30000, 'פוליקרבונט', 24],
+    ['P7x35', '7x3.5 דו-להבי', 7, 3.5, 2, 6.0, 26000, 'פוליקרבונט', 26],
+    ['P7x4', '7x4 תלת-להבי', 7, 4, 3, 8.0, 25000, 'פוליקרבונט', 30],
+    ['P10x45', '10x4.5 דו-להבי', 10, 4.5, 2, 14, 11500, 'פלסטיק', 32],
+    ['P10x5C', '10x5 פחמן', 10, 5, 2, 12, 15000, 'פחמן', 90],
+    ['P13x44C', '13x4.4 פחמן', 13, 4.4, 2, 22, 11500, 'פחמן', 140],
+    ['P13x65', '13x6.5 פלסטיק', 13, 6.5, 2, 25, 8000, 'פלסטיק', 60],
+    ['P15x5C', '15x5 פחמן', 15, 5, 2, 30, 10000, 'פחמן', 190],
+    ['P15x55', '15x5.5 פלסטיק', 15, 5.5, 2, 34, 7000, 'פלסטיק', 85],
+    ['P22x66C', '22x6.6 פחמן מתקפל', 22, 6.6, 2, 72, 6500, 'פחמן', 520],
+    ['P30x99C', '30x9.9 פחמן מתקפל', 30, 9.9, 2, 160, 4500, 'פחמן', 980]
+  ].forEach(function (r) {
+    add({ id: r[0], cat: 'prop', name: r[1], D: r[2], pitch: r[3], blades: r[4], wEach: r[5], w: r[5] * 4, maxRPM: r[6], mat: r[7], price: r[8] });
+  });
+
+  // ---------- סוללות ----------
+  // id, cells, mAh, C, chem
+  function batt(id, cells, mah, C, chem, note) {
+    var wh = cells * 3.7 * mah / 1000;
+    var lipo = chem === 'lipo';
+    var w = Math.round(lipo ? wh * 6.9 + 8 : wh * 4.7 + 18);
+    var price = Math.round((lipo ? wh * 3.5 + 40 : wh * 2.6 + 60) / 5) * 5;
+    add({ id: id, cat: 'batt', name: cells + 'S ' + mah + 'mAh ' + C + 'C' + (lipo ? '' : ' ליתיום-יון'),
+      cells: cells, mah: mah, C: C, chem: chem, wh: wh, w: w, price: price, note: note || '' });
+  }
+  batt('B4S650', 4, 650, 95, 'lipo');
+  batt('B3S850', 3, 850, 75, 'lipo');
+  batt('B4S1300', 4, 1300, 100, 'lipo');
+  batt('B4S1500', 4, 1500, 120, 'lipo');
+  batt('B4S1800', 4, 1800, 75, 'lipo');
+  batt('B6S1100', 6, 1100, 120, 'lipo');
+  batt('B6S1300', 6, 1300, 100, 'lipo');
+  batt('B6S1800', 6, 1800, 80, 'lipo');
+  batt('B6S2200', 6, 2200, 60, 'lipo');
+  batt('B6S3000', 6, 3000, 50, 'lipo');
+  batt('B4S5200', 4, 5200, 50, 'lipo');
+  batt('B6S4500', 6, 4500, 50, 'lipo');
+  batt('B6S6000', 6, 6000, 40, 'lipo');
+  batt('B6S10000', 6, 10000, 25, 'lipo');
+  batt('B6S16000', 6, 16000, 20, 'lipo');
+  batt('B12S16000', 12, 16000, 15, 'lipo');
+  batt('B12S22000', 12, 22000, 15, 'lipo');
+  batt('B12S30000', 12, 30000, 12, 'lipo');
+  batt('L4S8000', 4, 8000, 8, 'liion', 'צפיפות אנרגיה גבוהה, זרם נמוך');
+  batt('L6S4000', 6, 4000, 10, 'liion', 'צפיפות אנרגיה גבוהה, זרם נמוך');
+  batt('L6S8000', 6, 8000, 8, 'liion', 'צפיפות אנרגיה גבוהה, זרם נמוך');
+  batt('L6S12000', 6, 12000, 8, 'liion', 'צפיפות אנרגיה גבוהה, זרם נמוך');
+
+  // ---------- בקרי מהירות (ESC) ----------
+  // id, name, A (continuous per motor), cMin, cMax, w (total), price, kind
+  [
+    ['E20', '4-ב-1 20A', 20, 2, 4, 6, 110],
+    ['E35', '4-ב-1 35A', 35, 3, 6, 12, 180],
+    ['E45B', '4-ב-1 45A זול', 45, 3, 6, 15, 170, 'הדירוג הוא זרם רגעי, רציף רק 38A'],
+    ['E45', '4-ב-1 45A', 45, 3, 6, 15, 230],
+    ['E55', '4-ב-1 55A', 55, 3, 6, 17, 290],
+    ['E65', '4-ב-1 65A 8S', 65, 3, 8, 22, 390],
+    ['E30x4', '4 בקרים נפרדים 30A', 30, 2, 6, 48, 200],
+    ['E40x4', '4 בקרים נפרדים 40A 8S', 40, 4, 8, 112, 360],
+    ['E50x4', '4 בקרים 50A מתח גבוה', 50, 6, 12, 240, 680],
+    ['E80x4', '4 בקרים 80A מתח גבוה', 80, 6, 14, 440, 1250]
+  ].forEach(function (r) {
+    add({ id: r[0], cat: 'esc', name: r[1], amps: r[0] === 'E45B' ? 38 : r[2], label: r[2], cMin: r[3], cMax: r[4], w: r[5], price: r[6], note: r[7] || '' });
+  });
+
+  // ---------- בקרי טיסה ----------
+  [
+    ['FC-F4', 'בקר טיסה F405', 8, 3, 6, false, 120, 'לטיסה ידנית בלבד'],
+    ['FC-F7', 'בקר טיסה F722', 9, 3, 6, false, 170, 'מעבד מהיר, טיסה ידנית'],
+    ['FC-NAV', 'בקר F405 ניווט', 10, 2, 8, true, 190, 'תומך בהחזקת מיקום וניווט עם GPS'],
+    ['FC-H7', 'בקר H743 ניווט', 25, 2, 12, true, 360, 'ניווט, משימות אוטומטיות, עד 12S'],
+    ['FC-PRO', 'בקר מקצועי כפול', 60, 2, 14, true, 1100, 'חיישנים כפולים, אמינות גבוהה']
+  ].forEach(function (r) {
+    add({ id: r[0], cat: 'fc', name: r[1], w: r[2], cMin: r[3], cMax: r[4], nav: r[5], price: r[6], note: r[7] });
+  });
+
+  // ---------- GPS ----------
+  [
+    ['G-M8', 'GPS M8 בלי מצפן', 10, false, 60, 'נותן מיקום, אבל בלי מצפן אין החזקת כיוון'],
+    ['G-M10', 'GPS M10 עם מצפן', 18, true, 120, 'מאפשר החזקת מיקום'],
+    ['G-RTK', 'GPS RTK מדויק', 70, true, 900, 'דיוק של סנטימטרים']
+  ].forEach(function (r) {
+    add({ id: r[0], cat: 'gps', name: r[1], w: r[2], compass: r[3], price: r[4], note: r[5] });
+  });
+
+  return P;
+})();
+
+var CAT_NAMES = { frame: 'שלד', motor: 'מנועים', prop: 'מדחפים', batt: 'סוללה', esc: 'בקר מהירות', fc: 'בקר טיסה', gps: 'GPS' };
+var CAT_ORDER = ['frame', 'motor', 'prop', 'esc', 'fc', 'batt', 'gps'];
+
+// מחיר המנועים בקטלוג הוא ליחידה, וקונים 4. המדחפים נמכרים כסט של 4.
+function partCost(p) { return p.cat === 'motor' ? p.price * 4 : p.price; }
+function partWeight(p) { return p.cat === 'motor' ? p.w * 4 : p.w; }
+
+function byId(id) { for (var i = 0; i < CATALOG.length; i++) if (CATALOG[i].id === id) return CATALOG[i]; return null; }
+
+// ---------- הזמנות לקוחות ----------
+var JOBS = [
+  { id: 'J1', who: 'נועה, צלמת נדל"ן', task: 'רחפן לצילום בתים עם מצלמת אקשן', payload: 150, payloadName: 'מצלמת אקשן', minTWR: 2.5, minTime: 9, gps: false, pay: 1800,
+    look: 'cam', color: 0x4a90d9 },
+  { id: 'J2', who: 'עומר, מועדון מרוצים', task: 'רחפן מרוץ זריז במיוחד', payload: 35, payloadName: 'מצלמת FPV ומשדר', minTWR: 8, minTime: 3, gps: false, pay: 1500,
+    look: 'race', color: 0xe8453c },
+  { id: 'J3', who: 'דניאל, חברת סקרים', task: 'רחפן ששומר על מקומו באוויר לצילום מיפוי', payload: 120, payloadName: 'מצלמת מיפוי', minTWR: 2.2, minTime: 14, gps: 'hold', pay: 2200,
+    look: 'map', color: 0x2fb37a },
+  { id: 'J4', who: 'מאיה, שירות משלוחים', task: 'רחפן שמוביל חבילה של קילו', payload: 1000, payloadName: 'חבילה', minTWR: 2, minTime: 10, gps: 'hold', pay: 4200,
+    look: 'box', color: 0xf2a33a },
+  { id: 'J5', who: 'יוסי, משק חקלאי', task: 'רחפן ריסוס שנושא 5 ליטר', payload: 5000, payloadName: 'מיכל ריסוס מלא', minTWR: 1.7, minTime: 6, gps: 'hold', pay: 16000,
+    look: 'agri', color: 0x7cb342 }
+];
+
+// ---------- תקלות במעבדת התיקונים ----------
+// כל תקלה: מה הלקוח מספר, איך מתקנים, ורמזים בשלוש דרגות.
+var FAULTS = [
+  { id: 'esc', title: 'מנוע אחד לא מסתובב', story: 'הרחפן נדלק, שלושה מנועים מסתובבים ואחד לא.', fix: { type: 'replace', cat: 'esc' },
+    hints: ['איפה עובר החשמל בדרך מהסוללה למנוע שלא זז?', 'מדוד מתח בין פד של המנוע השקט לבין המינוס, כשהסוללה מחוברת.', 'בפד תקין רואים בערך חצי ממתח הסוללה. 0 וולט אומר שהערוץ בבקר שרוף.'] },
+  { id: 'motor', title: 'מנוע מזמזם ולא מסתובב', story: 'מנוע אחד רועד ומזמזם, אבל לא מתחיל להסתובב.', fix: { type: 'replace', cat: 'motor' },
+    hints: ['אם הבקר שולח מתח והמנוע לא מסתובב, מה יכול להיות פתוח בתוך המנוע?', 'נתק את הסוללה, ומדוד התנגדות בין כל זוג חוטים של המנוע הבעייתי.', 'סליל תקין מראה פחות מ-1 אוהם. OL אומר שהסליל קרוע.'] },
+  { id: 'cell', title: 'הרחפן נוחת אחרי דקה', story: 'הסוללה טעונה במלואה, ובכל זאת הרחפן נוחת לבד אחרי דקה.', fix: { type: 'replace', cat: 'batt' },
+    hints: ['הסוללה בנויה מכמה תאים. האם כולם באמת טעונים?', 'מדוד מתח של כל תא במחבר האיזון.', 'תא טעון מראה כ-4.2 וולט. תא מתחת ל-3.3 וולט פגום.'] },
+  { id: 'joint', title: 'הרחפן נכבה ונדלק', story: 'כשמזיזים את הכבל של הסוללה, הרחפן נכבה ונדלק לסירוגין.', fix: { type: 'solder' },
+    hints: ['מה קורה בחיבור כשמזיזים אותו?', 'נתק את הסוללה, ובדוק רציפות בין המחבר לפד של הבקר.', 'חיבור תקין מצפצף ומראה כמעט 0 אוהם. OL אומר שההלחמה קרה ויש לחמם אותה מחדש.'] },
+  { id: 'dir', title: 'הרחפן מתהפך בהמראה', story: 'אחרי שהחליפו מנוע, הרחפן מתהפך ברגע שמנסים להמריא.', fix: { type: 'swap' },
+    hints: ['ברחפן כל מנוע חייב להסתובב לכיוון מסוים. מה השתנה אחרי ההחלפה?', 'הפעל את המנועים לבדיקה והסתכל על כיוון הסיבוב של כל אחד.', 'אם מנוע מסתובב הפוך, מחליפים בין שניים משלושת החוטים שלו.'] },
+  { id: 'prop', title: 'הרחפן רועד וסוטה', story: 'הרחפן רועד באוויר, מרעיש וסוטה לצד אחד.', fix: { type: 'replace', cat: 'prop' },
+    hints: ['רעידה מגיעה בדרך כלל ממשהו שמסתובב לא מאוזן.', 'בדוק את המדחפים מקרוב, אחד אחד.', 'מדחף סדוק או שבור מחליפים. אסור לטוס איתו.'] }
+];
+
+</script>
+<script>
+// ===== מודל פיזיקלי: מדחף, מנוע, סוללה =====
+// דחף T = Ct·ρ·n²·D⁴ , הספק P = Cp·ρ·n³·D⁵ (n בסיבובים לשנייה, D במטרים)
+// מנוע DC ללא מברשות: I = (V − ω/Kv)/R , מומנט Q = (I − I0)/Kv
+var PHYS = (function () {
+  var RHO = 1.2, G = 9.81, IN = 0.0254;
+
+  function propCoef(p) {
+    var pr = p.pitch / p.D;
+    var bt = p.blades === 3 ? 1.25 : 1;
+    var bp = p.blades === 3 ? 1.27 : 1;
+    return { Ct: (0.05 + 0.11 * pr) * bt, Cp: (0.02 + 0.07 * Math.pow(pr, 1.4)) * bp };
+  }
+  function battR(b) { // התנגדות פנימית של הסוללה, אוהם
+    var perCell = (b.chem === 'lipo' ? 0.65 : 0.75) / (b.C * b.mah / 1000);
+    return perCell * b.cells;
+  }
+  // מצב המנוע במהירות ω (rad/s): זרם ומתח שהוא צריך
+  function motorAt(m, pc, D, w) {
+    var n = w / (2 * Math.PI);
+    var T = pc.Ct * RHO * n * n * Math.pow(D, 4);
+    var P = pc.Cp * RHO * n * n * n * Math.pow(D, 5);
+    var Q = w > 0 ? P / w : 0;
+    var Kv = m.kv * 2 * Math.PI / 60; // rad/s/V
+    var I = Q * Kv + m.I0;
+    var V = w / Kv + I * m.R;
+    return { T: T, P: P, I: I, V: V, rpm: w * 60 / (2 * Math.PI) };
+  }
+  // מהירות סיבוב מקסימלית במתח V
+  function fullAt(m, pc, D, V) {
+    var lo = 0, hi = m.kv * 2 * Math.PI / 60 * V;
+    for (var i = 0; i < 50; i++) {
+      var mid = (lo + hi) / 2;
+      if (motorAt(m, pc, D, mid).V < V) lo = mid; else hi = mid;
+    }
+    return motorAt(m, pc, D, lo);
+  }
+  // מהירות הדרושה לדחף T (ניוטון)
+  function forThrust(m, pc, D, T) {
+    var n = Math.sqrt(T / (pc.Ct * RHO * Math.pow(D, 4)));
+    return motorAt(m, pc, D, n * 2 * Math.PI);
+  }
+
+  // ניתוח מלא של בנייה. b = {frame, motor, prop, esc, fc, batt, gps}, payload בגרמים
+  function analyze(b, payload) {
+    var out = { ok: true, issues: [], warns: [] };
+    var need = ['frame', 'motor', 'prop', 'esc', 'fc', 'batt'];
+    var missing = need.filter(function (k) { return !b[k]; });
+    if (missing.length) { out.ok = false; out.missing = missing; return out; }
+    var f = b.frame, m = b.motor, p = b.prop, e = b.esc, fc = b.fc, bt = b.batt, gps = b.gps;
+
+    // --- התאמות מכניות וחשמליות ---
+    if (p.D > f.maxProp + 0.15) out.issues.push({ k: 'fit', part: 'prop', t: 'המדחף ' + p.D + '" גדול מדי לשלד. השלד מקבל עד ' + f.maxProp + '", והמדחפים ייגעו זה בזה.' });
+    if (m.mount !== f.mount) out.issues.push({ k: 'fit', part: 'motor', t: 'תושבת המנוע (' + m.mount + ' מ"מ) לא מתאימה לחורים בשלד (' + f.mount + ' מ"מ).' });
+    if (bt.cells > m.cMax) out.issues.push({ k: 'heat', part: 'motor', t: 'המנוע מתוכנן עד ' + m.cMax + 'S, והסוללה ' + bt.cells + 'S. במתח הזה הוא מסתובב מהר מדי ונשרף.' });
+    else if (bt.cells < m.cMin) out.warns.push({ k: 'volt', t: 'המנוע מתוכנן ל-' + m.cMin + 'S ומעלה. עם ' + bt.cells + 'S הוא יהיה חלש.' });
+    if (bt.cells > e.cMax) out.issues.push({ k: 'burn', plug: true, part: 'esc', t: 'בקר המהירות עומד עד ' + e.cMax + 'S. סוללת ' + bt.cells + 'S תשרוף אותו.' });
+    if (bt.cells < e.cMin) out.issues.push({ k: 'volt', part: 'esc', t: 'בקר המהירות צריך לפחות ' + e.cMin + 'S.' });
+    if (bt.cells > fc.cMax) out.issues.push({ k: 'burn', plug: true, part: 'fc', t: 'בקר הטיסה מקבל עד ' + fc.cMax + 'S. סוללת ' + bt.cells + 'S תשרוף אותו.' });
+
+    var wMotors = m.w * 4, wProps = p.w;
+    var auw = f.w + wMotors + wProps + e.w + fc.w + bt.w + (gps ? gps.w : 0) + payload;
+    out.auw = auw;
+    out.parts = { frame: f.w, motors: wMotors, props: wProps, esc: e.w, fc: fc.w, batt: bt.w, gps: gps ? gps.w : 0, payload: payload };
+    if (auw > f.maxAUW) out.issues.push({ k: 'frame', part: 'frame', t: 'המשקל הכולל ' + Math.round(auw) + ' גרם, והשלד מתוכנן לעד ' + f.maxAUW + ' גרם. הזרועות יתכופפו.' });
+
+    // --- ביצועים ---
+    var D = p.D * IN, pc = propCoef(p), Rb = battR(bt);
+    var Vnom = bt.cells * 3.8;
+    // מוצאים את המתח שבו הסוללה "יורדת" בדיוק לפי הזרם שהמנועים מושכים
+    var lo = Vnom * 0.3, hi = Vnom, full;
+    for (var i = 0; i < 40; i++) {
+      var Vm = (lo + hi) / 2; full = fullAt(m, pc, D, Vm * 0.97);
+      if (Vnom - full.I * 4 * Rb > Vm) lo = Vm; else hi = Vm;
+    }
+    var V = lo; full = fullAt(m, pc, D, V * 0.97);
+    out.vSag = V; out.vNom = Vnom;
+    out.fullI = full.I; out.fullRPM = full.rpm;
+    out.thrustG = full.T / G * 1000;            // דחף מקסימלי למנוע, גרם
+    out.twr = out.thrustG * 4 / auw;
+    out.totalFullI = full.I * 4;
+    out.battMaxI = bt.C * bt.mah / 1000;
+
+    var hov = forThrust(m, pc, D, auw / 1000 * G / 4);
+    out.hoverI = hov.I; out.hoverRPM = hov.rpm;
+    out.hoverThrottle = hov.V / (V * 0.97);
+    var Iavg = (hov.I * 4) * 1.15 + 0.6 + (gps ? 0.2 : 0);
+    var usable = bt.chem === 'lipo' ? 0.8 : 0.85;
+    out.flightMin = Math.min(99, usable * bt.mah / 1000 / Iavg * 60);
+    out.hoverW = hov.I * 4 * V;
+    out.effGW = auw / out.hoverW;               // גרם לוואט בריחוף
+
+    if (out.hoverThrottle >= 0.98) out.issues.push({ k: 'lift', part: 'motor', t: 'אין מספיק דחף כדי לרחף. המנועים מגיעים ל-100% והרחפן לא עוזב את הקרקע.' });
+    else if (out.twr < 1.3) out.warns.push({ k: 'lift', t: 'יחס דחף למשקל נמוך מאוד. הרחפן כמעט לא נשלט.' });
+
+    if (full.I > m.imax * 1.1) out.issues.push({ k: 'heat', part: 'motor', t: 'בגז מלא המנוע מושך ' + full.I.toFixed(0) + 'A, והוא מדורג ל-' + m.imax + 'A. המנוע יתחמם וישרף.' });
+    else if (full.I > m.imax * 0.95) out.warns.push({ k: 'heat', t: 'המנוע עובד קרוב לגבול הזרם שלו (' + full.I.toFixed(0) + ' מתוך ' + m.imax + 'A).' });
+    if (full.I > e.amps) out.issues.push({ k: 'burn', part: 'esc', t: 'בגז מלא כל מנוע מושך ' + full.I.toFixed(0) + 'A, ובקר המהירות עומד ב-' + e.amps + 'A רציף.' });
+    if (full.I * 4 > out.battMaxI * 1.3) out.issues.push({ k: 'batt', part: 'batt', t: 'הסוללה יכולה לתת עד ' + Math.round(out.battMaxI) + 'A, והמנועים מושכים ' + Math.round(full.I * 4) + 'A. המתח יקרוס והסוללה תתנפח.' });
+    else if (full.I * 4 > out.battMaxI * 0.85) out.warns.push({ k: 'batt', t: 'בגז מלא הסוללה עובדת קרוב לגבול שלה, והמתח ייפול.' });
+    if (full.rpm > p.maxRPM) out.issues.push({ k: 'prop', part: 'prop', t: 'המדחף מסתובב ' + Math.round(full.rpm) + ' סל"ד, ומותר לו עד ' + p.maxRPM + '. הוא עלול להישבר.' });
+    if (out.hoverI > m.imax * 0.6 && out.hoverThrottle < 0.98) out.warns.push({ k: 'heat', t: 'גם בריחוף המנועים עובדים קשה. הם יתחממו בטיסה ארוכה.' });
+
+    out.cost = 0;
+    ['frame', 'motor', 'prop', 'esc', 'fc', 'batt', 'gps'].forEach(function (k) { if (b[k]) out.cost += partCost(b[k]); });
+    out.nav = fc.nav; out.hasGps = !!gps; out.compass = !!(gps && gps.compass);
+    out.ok = out.issues.length === 0;
+    return out;
+  }
+
+  // בדיקה מול דרישות ההזמנה
+  function judge(job, a) {
+    var r = [];
+    r.push({ t: 'יחס דחף למשקל ' + a.twr.toFixed(1) + ' (נדרש ' + job.minTWR + ')', ok: a.twr >= job.minTWR });
+    r.push({ t: 'זמן טיסה ' + a.flightMin.toFixed(1) + ' דק\' (נדרש ' + job.minTime + ')', ok: a.flightMin >= job.minTime });
+    if (job.gps === 'hold') r.push({ t: 'החזקת מיקום: בקר ניווט + GPS עם מצפן', ok: a.nav && a.compass });
+    return r;
+  }
+
+  return { analyze: analyze, judge: judge, propCoef: propCoef, battR: battR, G: G };
+})();
+
+if (typeof module !== 'undefined') module.exports = { PHYS: PHYS };
+
+</script>
+<script>
+// ===== עולם התלת-ממד: סדנה, שדה ניסוי, ורחפן שנבנה מהרכיבים =====
+var W3 = (function () {
+  var T = THREE;
+  var renderer, camera, controls, scene, shopG, fieldG, pmremShop, pmremField, sky, sun, clock;
+  var drone = null, droneSpec = null, mm = null, mmScreen, mmCtx, mmTex, probeSprites = [], spin = [0, 0, 0, 0];
+  var spinTarget = [0, 0, 0, 0], spinDir = [1, -1, 1, -1], twitch = [0, 0, 0, 0];
+  var smokeParts = [], sparks = [], mode = 'shop', camAnim = null, flight = null, ledMats = [];
+  var raycaster = new T.Raycaster(), pointer = new T.Vector2(), onPick = null;
+  var camFree = false, tNow = 0, manual = false, mobile = /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+  var SCALE_PAD = new T.Vector3(0, 0.93, 0);
+
+  // ---------- טקסטורות מצוירות בקוד ----------
+  function canvasTex(w, h, draw, rep) {
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var g = c.getContext('2d'); draw(g, w, h);
+    var t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8;
+    if (rep) { t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(rep[0], rep[1]); }
+    return t;
+  }
+  function noise(g, w, h, a, b, n, s) {
+    for (var i = 0; i < n; i++) {
+      var k = Math.random(); g.fillStyle = k > 0.5 ? a : b;
+      g.globalAlpha = Math.random() * 0.25; var r = Math.random() * s + 0.5;
+      g.fillRect(Math.random() * w, Math.random() * h, r, r);
+    }
+    g.globalAlpha = 1;
+  }
+  var TX = {};
+  function makeTextures() {
+    TX.carbon = canvasTex(256, 256, function (g, w, h) {
+      g.fillStyle = '#141518'; g.fillRect(0, 0, w, h);
+      var s = 16;
+      for (var y = 0; y < h; y += s) for (var x = 0; x < w; x += s) {
+        var odd = ((x + y) / s) % 2;
+        var gr = g.createLinearGradient(x, y, odd ? x + s : x, odd ? y : y + s);
+        gr.addColorStop(0, '#26282d'); gr.addColorStop(0.5, '#3a3d44'); gr.addColorStop(1, '#1c1d21');
+        g.fillStyle = gr; g.fillRect(x + 1, y + 1, s - 2, s - 2);
+      }
+    }, [6, 6]);
+    TX.mat = canvasTex(512, 512, function (g, w, h) {
+      g.fillStyle = '#2b3a44'; g.fillRect(0, 0, w, h);
+      noise(g, w, h, '#3c4f5c', '#1d2a33', 9000, 2);
+      g.strokeStyle = 'rgba(160,200,220,0.18)'; g.lineWidth = 1;
+      for (var i = 0; i <= w; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); }
+    }, [3, 2]);
+    TX.wood = canvasTex(512, 128, function (g, w, h) {
+      g.fillStyle = '#7a5434'; g.fillRect(0, 0, w, h);
+      for (var i = 0; i < 70; i++) {
+        g.strokeStyle = 'rgba(' + (60 + Math.random() * 40) + ',' + (35 + Math.random() * 25) + ',15,' + (0.15 + Math.random() * 0.3) + ')';
+        g.lineWidth = Math.random() * 2 + 0.5; g.beginPath(); var y = Math.random() * h; g.moveTo(0, y);
+        for (var x = 0; x < w; x += 32) g.lineTo(x, y + Math.sin(x * 0.02 + i) * 3); g.stroke();
+      }
+    }, [2, 1]);
+    TX.concrete = canvasTex(512, 512, function (g, w, h) {
+      g.fillStyle = '#55575a'; g.fillRect(0, 0, w, h); noise(g, w, h, '#77797c', '#36383b', 22000, 3);
+    }, [8, 8]);
+    TX.peg = canvasTex(512, 512, function (g, w, h) {
+      g.fillStyle = '#c9c2b4'; g.fillRect(0, 0, w, h); noise(g, w, h, '#ddd6c8', '#a8a090', 6000, 2);
+      g.fillStyle = '#3a342c';
+      for (var y = 16; y < h; y += 32) for (var x = 16; x < w; x += 32) { g.beginPath(); g.arc(x, y, 3.5, 0, 7); g.fill(); }
+    }, [5, 2]);
+    TX.grass = canvasTex(1024, 1024, function (g, w, h) {
+      g.fillStyle = '#6f8a3a'; g.fillRect(0, 0, w, h);
+      noise(g, w, h, '#8fa64e', '#4f6a28', 60000, 3); noise(g, w, h, '#b7a45e', '#5c7430', 20000, 5);
+    }, [60, 60]);
+    TX.dirt = canvasTex(256, 256, function (g, w, h) { g.fillStyle = '#9c8a6a'; g.fillRect(0, 0, w, h); noise(g, w, h, '#b9a684', '#6e5f45', 6000, 3); }, [4, 4]);
+    TX.pad = canvasTex(512, 512, function (g, w, h) {
+      g.fillStyle = '#2f3336'; g.fillRect(0, 0, w, h); noise(g, w, h, '#45494d', '#202326', 8000, 2);
+      g.strokeStyle = '#f2f2ee'; g.lineWidth = 18; g.beginPath(); g.arc(w / 2, h / 2, 200, 0, 7); g.stroke();
+      g.fillStyle = '#f2f2ee'; g.font = '900 260px Heebo, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('H', w / 2, h / 2 + 10);
+    });
+  }
+
+  // ---------- חומרים ----------
+  var M = {};
+  function makeMats() {
+    M.carbon = new T.MeshPhysicalMaterial({ map: TX.carbon, color: 0xffffff, roughness: 0.38, metalness: 0.2, clearcoat: 0.8, clearcoatRoughness: 0.18 });
+    M.alu = new T.MeshStandardMaterial({ color: 0xc9ccd1, roughness: 0.28, metalness: 1 });
+    M.dark = new T.MeshStandardMaterial({ color: 0x1b1c1f, roughness: 0.5, metalness: 0.3 });
+    M.black = new T.MeshStandardMaterial({ color: 0x0c0c0e, roughness: 0.6 });
+    M.copper = new T.MeshStandardMaterial({ color: 0xb8642c, roughness: 0.32, metalness: 1 });
+    M.steel = new T.MeshStandardMaterial({ color: 0x8a8f96, roughness: 0.25, metalness: 1 });
+    M.pcb = new T.MeshStandardMaterial({ color: 0x14141a, roughness: 0.45, metalness: 0.1 });
+    M.chip = new T.MeshStandardMaterial({ color: 0x0a0a0c, roughness: 0.35, metalness: 0.2 });
+    M.gold = new T.MeshStandardMaterial({ color: 0xd8b25a, roughness: 0.25, metalness: 1 });
+    M.red = new T.MeshStandardMaterial({ color: 0xc4231c, roughness: 0.45 });
+    M.wireBlack = new T.MeshStandardMaterial({ color: 0x151515, roughness: 0.55 });
+    M.yellow = new T.MeshStandardMaterial({ color: 0xe6b81e, roughness: 0.4 });
+    M.white = new T.MeshStandardMaterial({ color: 0xf0f0ec, roughness: 0.4 });
+    M.rubber = new T.MeshStandardMaterial({ color: 0x18191b, roughness: 0.85 });
+  }
+
+  // ---------- הסדנה ----------
+  function buildShop() {
+    shopG = new T.Group(); scene.add(shopG);
+    var floor = new T.Mesh(new T.PlaneGeometry(20, 20), new T.MeshStandardMaterial({ map: TX.concrete, roughness: 0.85 }));
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; shopG.add(floor);
+    var wallM = new T.MeshStandardMaterial({ color: 0x4a4f55, roughness: 0.95, envMapIntensity: 0.15 });
+    var back = new T.Mesh(new T.PlaneGeometry(20, 6), wallM); back.position.set(0, 3, -2.4); back.receiveShadow = true; shopG.add(back);
+    var side = new T.Mesh(new T.PlaneGeometry(10, 6), wallM); side.position.set(-4.5, 3, 0); side.rotation.y = Math.PI / 2; shopG.add(side);
+    var peg = new T.Mesh(new T.PlaneGeometry(3.4, 1.35), new T.MeshStandardMaterial({ map: TX.peg, roughness: 0.8 }));
+    peg.position.set(0, 1.75, -2.38); peg.receiveShadow = true; shopG.add(peg);
+    // כלים על הלוח
+    var toolCols = [0xd23a2a, 0x2a6dd2, 0xe8b018, 0x1f1f22, 0x3aa35a];
+    for (var i = 0; i < 11; i++) {
+      var tg = new T.Group(), col = toolCols[i % 5];
+      var handle = new T.Mesh(new T.CylinderGeometry(0.016, 0.02, 0.12, 12), new T.MeshStandardMaterial({ color: col, roughness: 0.4 }));
+      var shaft = new T.Mesh(new T.CylinderGeometry(0.004, 0.004, 0.14 + (i % 3) * 0.04, 8), M.steel); shaft.position.y = -0.13 - (i % 3) * 0.02;
+      tg.add(handle, shaft); tg.position.set(-1.45 + i * 0.12, 2.2, -2.33); tg.traverse(function (o) { o.castShadow = true; }); shopG.add(tg);
+    }
+    // פלאייר וחותך
+    for (var j = 0; j < 3; j++) {
+      var pl = new T.Group();
+      var h1 = new T.Mesh(new T.BoxGeometry(0.025, 0.16, 0.02), new T.MeshStandardMaterial({ color: j ? 0x2a6dd2 : 0xd23a2a, roughness: 0.5 }));
+      var h2 = h1.clone(); h1.rotation.z = 0.12; h2.rotation.z = -0.12; h1.position.x = -0.015; h2.position.x = 0.015;
+      var jaw = new T.Mesh(new T.BoxGeometry(0.03, 0.06, 0.02), M.steel); jaw.position.y = 0.11;
+      pl.add(h1, h2, jaw); pl.position.set(0.3 + j * 0.16, 2.05, -2.33); shopG.add(pl);
+    }
+    // מדף עם קופסאות רכיבים
+    var shelf = new T.Mesh(new T.BoxGeometry(3.4, 0.04, 0.34), new T.MeshStandardMaterial({ map: TX.wood, roughness: 0.6 }));
+    shelf.position.set(0, 2.62, -2.22); shelf.castShadow = shelf.receiveShadow = true; shopG.add(shelf);
+    var binCols = [0xe0582b, 0x3c7bd6, 0xe8c12a, 0x4aa864, 0xe0582b, 0x3c7bd6, 0xe8c12a, 0x4aa864, 0x9a9da3, 0xe0582b];
+    for (var k = 0; k < 10; k++) {
+      var bin = new T.Mesh(new T.BoxGeometry(0.28, 0.18, 0.28), new T.MeshStandardMaterial({ color: binCols[k], roughness: 0.55 }));
+      bin.position.set(-1.5 + k * 0.33, 2.73, -2.2); bin.castShadow = true; shopG.add(bin);
+    }
+    // שולחן העבודה
+    var top = new T.Mesh(new T.BoxGeometry(3.6, 0.07, 1.5), new T.MeshStandardMaterial({ map: TX.wood, roughness: 0.55 }));
+    top.position.set(0, 0.86, -0.8); top.castShadow = top.receiveShadow = true; shopG.add(top);
+    var mat = new T.Mesh(new T.BoxGeometry(2.6, 0.006, 1.1), new T.MeshStandardMaterial({ map: TX.mat, roughness: 0.75 }));
+    mat.position.set(0, 0.9, -0.75); mat.receiveShadow = true; shopG.add(mat);
+    [[-1.7, -1.45], [1.7, -1.45], [-1.7, -0.15], [1.7, -0.15]].forEach(function (p) {
+      var leg = new T.Mesh(new T.BoxGeometry(0.07, 0.83, 0.07), M.dark); leg.position.set(p[0], 0.41, p[1]); leg.castShadow = true; shopG.add(leg);
+    });
+    // מעמד מסתובב לרחפן
+    var turn = new T.Mesh(new T.CylinderGeometry(0.3, 0.31, 0.025, 64), new T.MeshStandardMaterial({ color: 0x202328, roughness: 0.6, metalness: 0.1, envMapIntensity: 0.12 }));
+    turn.position.set(0, 0.92, -0.75); turn.receiveShadow = turn.castShadow = true; shopG.add(turn);
+    // תחנת הלחמה
+    var st = new T.Group();
+    var base = new T.Mesh(new T.BoxGeometry(0.22, 0.1, 0.16), new T.MeshStandardMaterial({ color: 0x1c3d6e, roughness: 0.4 }));
+    var disp = new T.Mesh(new T.PlaneGeometry(0.1, 0.04), new T.MeshBasicMaterial({ map: canvasTex(128, 64, function (g) { g.fillStyle = '#081016'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#ff5a2a'; g.font = '700 40px monospace'; g.textAlign = 'center'; g.fillText('350°', 64, 46); }) }));
+    disp.position.set(0, 0.02, 0.081); base.add(disp);
+    var holder = new T.Mesh(new T.CylinderGeometry(0.02, 0.035, 0.14, 16, 1, true), new T.MeshStandardMaterial({ color: 0x777b80, metalness: 1, roughness: 0.3, side: T.DoubleSide }));
+    holder.position.set(0.16, 0.07, 0); holder.rotation.z = 0.7;
+    var iron = new T.Mesh(new T.CylinderGeometry(0.012, 0.012, 0.18, 12), M.dark); iron.position.set(0.21, 0.12, 0); iron.rotation.z = 0.7;
+    var tip = new T.Mesh(new T.ConeGeometry(0.006, 0.05, 10), new T.MeshStandardMaterial({ color: 0xff6a20, emissive: 0xff3a00, emissiveIntensity: 1.2 }));
+    tip.position.set(0.155, 0.065, 0); tip.rotation.z = 0.7 + Math.PI;
+    st.add(base, holder, iron, tip); st.position.set(1.15, 0.95, -1.05); st.rotation.y = -0.4; st.traverse(function (o) { o.castShadow = true; }); shopG.add(st);
+    // מולטימטר
+    buildMultimeter();
+    // מנורת עבודה
+    var lamp = new T.Group();
+    var lb = new T.Mesh(new T.CylinderGeometry(0.09, 0.1, 0.03, 24), M.dark);
+    var a1 = new T.Mesh(new T.CylinderGeometry(0.01, 0.01, 0.7, 8), M.alu); a1.position.set(0.12, 0.33, 0); a1.rotation.z = -0.35;
+    var a2 = new T.Mesh(new T.CylinderGeometry(0.01, 0.01, 0.6, 8), M.alu); a2.position.set(0.45, 0.72, 0); a2.rotation.z = -1.25;
+    var head = new T.Mesh(new T.CylinderGeometry(0.05, 0.12, 0.14, 24, 1, true), new T.MeshStandardMaterial({ color: 0x1d1f22, roughness: 0.35, metalness: 0.5, side: T.DoubleSide }));
+    head.position.set(0.76, 0.75, 0); head.rotation.z = 0.5;
+    var bulb = new T.Mesh(new T.CircleGeometry(0.1, 24), new T.MeshBasicMaterial({ color: 0xfff1d6 })); bulb.position.set(0.79, 0.69, 0); bulb.rotation.x = -Math.PI / 2; bulb.rotation.y = 0.5;
+    lamp.add(lb, a1, a2, head, bulb); lamp.position.set(-1.45, 0.9, -1.2); lamp.traverse(function (o) { o.castShadow = true; }); shopG.add(lamp);
+
+    // תאורה
+    var hemi = new T.HemisphereLight(0xdfe8ff, 0x3a3028, 0.15); shopG.add(hemi);
+    var key = new T.SpotLight(0xffe2bf, 5, 6, 0.7, 0.55, 1.6);
+    key.position.set(-0.7, 2.6, 0.4); key.target.position.set(0, 0.9, -0.75); key.castShadow = true;
+    key.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048); key.shadow.bias = -0.0002; key.shadow.radius = 4;
+    shopG.add(key, key.target);
+    var fill = new T.DirectionalLight(0xbcd2ff, 0.25); fill.position.set(3, 2.5, 2); shopG.add(fill);
+    var rim = new T.PointLight(0x7fb6ff, 4, 4, 2); rim.position.set(1.4, 1.6, -1.9); shopG.add(rim);
+    var warm = new T.PointLight(0xff8a3d, 2.5, 3, 2); warm.position.set(1.2, 1.15, -1.0); shopG.add(warm);
+  }
+
+  function buildMultimeter() {
+    mm = new T.Group();
+    var boot = new T.Mesh(new T.BoxGeometry(0.16, 0.035, 0.28), new T.MeshStandardMaterial({ color: 0xf0a21c, roughness: 0.7 }));
+    var face = new T.Mesh(new T.BoxGeometry(0.135, 0.01, 0.25), new T.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.5 })); face.position.y = 0.019;
+    mmScreen = document.createElement('canvas'); mmScreen.width = 256; mmScreen.height = 110; mmCtx = mmScreen.getContext('2d');
+    mmTex = new T.CanvasTexture(mmScreen); mmTex.encoding = T.sRGBEncoding;
+    var lcd = new T.Mesh(new T.PlaneGeometry(0.11, 0.047), new T.MeshBasicMaterial({ map: mmTex }));
+    lcd.rotation.x = -Math.PI / 2; lcd.position.set(0, 0.0245, -0.075);
+    var dial = new T.Mesh(new T.CylinderGeometry(0.035, 0.035, 0.012, 32), new T.MeshStandardMaterial({ color: 0x111214, roughness: 0.4 }));
+    dial.position.set(0, 0.028, 0.03);
+    var knob = new T.Mesh(new T.BoxGeometry(0.008, 0.008, 0.05), M.white); knob.position.set(0, 0.036, 0.03); mm.userData.knob = knob;
+    var jacks = [-0.035, 0, 0.035].map(function (x, i) { var j = new T.Mesh(new T.CylinderGeometry(0.007, 0.007, 0.004, 12), i === 0 ? M.red : M.black); j.position.set(x, 0.026, 0.1); return j; });
+    mm.add(boot, face, lcd, dial, knob); jacks.forEach(function (j) { mm.add(j); });
+    // כבלי בדיקה
+    [[M.red, -0.035, 0.32], [M.wireBlack, 0.035, 0.45]].forEach(function (d) {
+      var pts = [new T.Vector3(d[1], 0.03, 0.1), new T.Vector3(d[1] * 2, 0.0, 0.25), new T.Vector3(d[2] - 0.2, 0.0, 0.3), new T.Vector3(d[2], 0.01, 0.2)];
+      var tube = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 40, 0.004, 8), d[0]); mm.add(tube);
+      var probe = new T.Mesh(new T.CylinderGeometry(0.007, 0.005, 0.11, 12), d[0]); probe.position.set(d[2] + 0.04, 0.012, 0.18); probe.rotation.z = Math.PI / 2; mm.add(probe);
+    });
+    mm.traverse(function (o) { o.castShadow = true; o.receiveShadow = true; });
+    mm.position.set(-0.85, 0.9, -0.55); mm.rotation.y = 0.35; shopG.add(mm);
+    setMeter('', '');
+  }
+  function setMeter(val, unit, beep) {
+    var g = mmCtx; g.fillStyle = '#a9b8a2'; g.fillRect(0, 0, 256, 110);
+    var gr = g.createLinearGradient(0, 0, 0, 110); gr.addColorStop(0, 'rgba(255,255,255,0.18)'); gr.addColorStop(1, 'rgba(0,0,0,0.12)'); g.fillStyle = gr; g.fillRect(0, 0, 256, 110);
+    g.fillStyle = '#16190f'; g.font = '700 62px "Courier New", monospace'; g.textAlign = 'right'; g.fillText(val === '' ? '----' : val, 200, 78);
+    g.font = '700 26px Arial'; g.fillText(unit, 248, 78);
+    if (beep) { g.font = '700 22px Arial'; g.textAlign = 'left'; g.fillText('))))', 8, 26); }
+    mmTex.needsUpdate = true;
+  }
+
+  // ---------- שדה הניסוי ----------
+  function buildField() {
+    fieldG = new T.Group(); fieldG.visible = false; scene.add(fieldG);
+    sky = new T.Sky(); sky.scale.setScalar(4500); fieldG.add(sky);
+    var u = sky.material.uniforms; u.turbidity.value = 6; u.rayleigh.value = 1.6; u.mieCoefficient.value = 0.004; u.mieDirectionalG.value = 0.82;
+    var sunV = new T.Vector3().setFromSphericalCoords(1, T.MathUtils.degToRad(68), T.MathUtils.degToRad(200)); u.sunPosition.value.copy(sunV);
+    var ground = new T.Mesh(new T.PlaneGeometry(1200, 1200, 1, 1), new T.MeshStandardMaterial({ map: TX.grass, roughness: 0.95 }));
+    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; fieldG.add(ground);
+    var road = new T.Mesh(new T.PlaneGeometry(6, 400), new T.MeshStandardMaterial({ map: TX.dirt, roughness: 1 }));
+    road.rotation.x = -Math.PI / 2; road.position.set(9, 0.01, 0); road.receiveShadow = true; fieldG.add(road);
+    var pad = new T.Mesh(new T.BoxGeometry(3, 0.05, 3), new T.MeshStandardMaterial({ map: TX.pad, roughness: 0.8 })); pad.position.y = 0.025; pad.receiveShadow = true; fieldG.add(pad);
+    // גבעות
+    var hills = new T.Mesh(new T.CylinderGeometry(700, 760, 60, 64, 3, true), new T.MeshStandardMaterial({ color: 0x8a9a6a, roughness: 1, side: T.BackSide }));
+    var pos = hills.geometry.attributes.position;
+    for (var i = 0; i < pos.count; i++) { if (pos.getY(i) > 0) pos.setY(i, pos.getY(i) + Math.sin(i * 1.7) * 25 + Math.sin(i * 0.37) * 30); }
+    hills.geometry.computeVertexNormals(); hills.position.y = 10; fieldG.add(hills);
+    // עצי זית
+    var leafM = new T.MeshStandardMaterial({ color: 0x6f7f52, roughness: 0.9, flatShading: true });
+    var trunkM = new T.MeshStandardMaterial({ color: 0x5b4a3a, roughness: 1 });
+    for (var t = 0; t < 46; t++) {
+      var a = Math.random() * Math.PI * 2, r = 22 + Math.random() * 120;
+      var tr = new T.Group();
+      var trunk = new T.Mesh(new T.CylinderGeometry(0.18, 0.3, 2, 7), trunkM); trunk.position.y = 1;
+      tr.add(trunk);
+      for (var q = 0; q < 4; q++) {
+        var leaf = new T.Mesh(new T.IcosahedronGeometry(1.1 + Math.random() * 0.6, 1), leafM);
+        leaf.position.set((Math.random() - 0.5) * 1.6, 2.4 + Math.random() * 0.9, (Math.random() - 0.5) * 1.6); tr.add(leaf);
+      }
+      tr.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); var s = 0.8 + Math.random() * 0.8; tr.scale.setScalar(s);
+      tr.traverse(function (o) { o.castShadow = true; }); fieldG.add(tr);
+    }
+    // מבנה קטן וקונוסים
+    var shed = new T.Mesh(new T.BoxGeometry(6, 3, 4), new T.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 0.8 })); shed.position.set(-14, 1.5, -10); shed.castShadow = shed.receiveShadow = true; fieldG.add(shed);
+    var roof = new T.Mesh(new T.BoxGeometry(6.4, 0.2, 4.4), new T.MeshStandardMaterial({ color: 0x8d4a32, roughness: 0.7 })); roof.position.set(-14, 3.1, -10); roof.castShadow = true; fieldG.add(roof);
+    var coneM = new T.MeshStandardMaterial({ color: 0xff6a1a, roughness: 0.5 });
+    [[-6, -6], [6, -6], [6, 6], [-6, 6]].forEach(function (p) { var c = new T.Mesh(new T.ConeGeometry(0.25, 0.7, 16), coneM); c.position.set(p[0], 0.35, p[1]); c.castShadow = true; fieldG.add(c); });
+
+    sun = new T.DirectionalLight(0xfff0dc, 3.0); sun.position.copy(sunV).multiplyScalar(60);
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+    var sc = sun.shadow.camera; sc.left = -18; sc.right = 18; sc.top = 18; sc.bottom = -18; sc.near = 1; sc.far = 160; sun.shadow.bias = -0.0004;
+    fieldG.add(sun, sun.target);
+    fieldG.add(new T.HemisphereLight(0xcfe3ff, 0x6b6a45, 0.7));
+  }
+
+  // ---------- בניית רחפן מהרכיבים ----------
+  function bladeGeo(R, chord, blades, isCarbon) {
+    // להב עם פיתול ופרופיל דק, נבנה מחתכים
+    var geo = new T.BufferGeometry(), verts = [], idx = [], N = 14, S = 6;
+    for (var b = 0; b < blades; b++) {
+      var base0 = verts.length / 3, ang0 = b * Math.PI * 2 / blades;
+      for (var i = 0; i <= N; i++) {
+        var u = i / N, r = R * (0.14 + 0.86 * u);
+        var c = chord * (0.75 + 0.55 * Math.sin(Math.min(1, u * 1.25) * Math.PI)) * (1 - 0.55 * u * u);
+        var tw = (0.62 - 0.42 * u), sweep = (isCarbon ? 0.02 : 0.08) * u * u;
+        for (var j = 0; j < S; j++) {
+          var v = j / (S - 1) - 0.5, th = (1 - 4 * v * v) * c * 0.09;
+          var top = j < S; // one surface with thickness via two sides below
+          var x = v * c, yy = th;
+          var cx = x * Math.cos(tw), cy = x * Math.sin(tw) + yy;
+          var a = ang0 + sweep + cx / Math.max(r, 0.001) * 0.0;
+          verts.push(Math.cos(ang0) * r - Math.sin(ang0) * cx, cy, Math.sin(ang0) * r + Math.cos(ang0) * cx);
+        }
+      }
+      for (var i2 = 0; i2 < N; i2++) for (var j2 = 0; j2 < S - 1; j2++) {
+        var a0 = base0 + i2 * S + j2, a1 = a0 + 1, b0 = a0 + S, b1 = b0 + 1;
+        idx.push(a0, b0, a1, a1, b0, b1);
+      }
+    }
+    geo.setAttribute('position', new T.Float32BufferAttribute(verts, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+    return geo;
+  }
+
+  function roundedBox(w, h, d, r) {
+    if (T.RoundedBoxGeometry) return new T.RoundedBoxGeometry(w, h, d, 3, Math.min(r, w / 2, h / 2, d / 2) * 0.99);
+    return new T.BoxGeometry(w, h, d);
+  }
+
+  function labelTex(lines, bg, fg) {
+    return canvasTex(512, 256, function (g, w, h) {
+      var gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, bg[0]); gr.addColorStop(1, bg[1]); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.fillStyle = 'rgba(255,255,255,0.08)'; for (var i = 0; i < 6; i++) g.fillRect(0, i * 46, w, 14);
+      g.fillStyle = fg; g.textAlign = 'center'; g.font = '900 86px Heebo, Arial'; g.fillText(lines[0], w / 2, 112);
+      g.font = '700 46px Heebo, Arial'; g.fillText(lines[1], w / 2, 180);
+      g.fillStyle = 'rgba(255,255,255,0.5)'; g.fillRect(40, 205, w - 80, 4);
+    });
+  }
+
+  var screwGeo = null;
+  function addScrews(g, group, list, size, fast) {
+    if (!screwGeo) { screwGeo = new T.CylinderGeometry(1, 1, 1, 6); }
+    var r = Math.max(0.0018, size * 0.0005), arr = [];
+    list.forEach(function (p) {
+      var m = new T.Mesh(screwGeo, M.steel); m.scale.set(r, r * 0.9, r);
+      var cross = new T.Mesh(new T.BoxGeometry(1.4, 0.4, 0.25), M.black); cross.position.y = 0.55; m.add(cross);
+      var loose = !(fast && fast[group]);
+      m.position.copy(p); m.userData.tightY = p.y; m.userData.looseY = p.y + r * 4;
+      if (loose) { m.position.y = m.userData.looseY; m.rotation.z = 0.25; }
+      g.add(m); arr.push(m);
+    });
+    g.userData.screws[group] = arr;
+    var c = new T.Vector3(); list.forEach(function (p) { c.add(p); }); c.multiplyScalar(1 / list.length); c.y += r * 6;
+    g.userData.screwPts[group] = c;
+  }
+  function buildDrone(spec) {
+    // spec: {frame, motor, prop, esc, fc, batt, gps, payload:{look}, props:true/false}
+    var g = new T.Group(); g.userData.motors = []; g.userData.props = []; g.userData.points = {}; g.userData.screws = {}; g.userData.screwPts = {};
+    var f = spec.frame, size = f ? f.maxProp : 5;
+    var wb = size * 0.044, arm = wb / 2, big = size >= 10;
+    var plateW = Math.max(0.05, wb * 0.22), th = big ? 0.004 : 0.003 + size * 0.0002;
+    var scaleK = 1;
+    g.userData.size = wb;
+
+    // שלד
+    if (f) {
+      var shape = new T.Shape(), pw = plateW, pl = plateW * (big ? 1.3 : 1.5);
+      shape.moveTo(-pw / 2, -pl / 2); shape.lineTo(pw / 2, -pl / 2); shape.lineTo(pw / 2, pl / 2); shape.lineTo(-pw / 2, pl / 2); shape.lineTo(-pw / 2, -pl / 2);
+      var plateGeo = new T.ExtrudeGeometry(shape, { depth: th, bevelEnabled: true, bevelThickness: 0.0008, bevelSize: Math.min(0.006, pw * 0.08), bevelSegments: 2 });
+      plateGeo.rotateX(Math.PI / 2);
+      var bottom = new T.Mesh(plateGeo, M.carbon); bottom.position.y = 0.006; g.add(bottom);
+      var stackH = big ? 0.05 + size * 0.002 : 0.03;
+      var topP = new T.Mesh(plateGeo, M.carbon); topP.position.y = 0.006 + stackH; g.add(topP);
+      var sCol = new T.MeshStandardMaterial({ color: big ? 0x9ea3aa : 0xb52a2a, roughness: 0.3, metalness: 1 });
+      [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(function (p) {
+        var so = new T.Mesh(new T.CylinderGeometry(0.0035, 0.0035, stackH, 10), sCol);
+        so.position.set(p[0] * pw * 0.4, 0.006 + stackH / 2, p[1] * pl * 0.42); g.add(so);
+      });
+      addScrews(g, 'frame', [[1, 1], [1, -1], [-1, 1], [-1, -1]].map(function (p) { return new T.Vector3(p[0] * pw * 0.4, 0.006 + stackH + th + 0.001, p[1] * pl * 0.42); }), size, spec.fast);
+      for (var a = 0; a < 4; a++) {
+        var ang = Math.PI / 4 + a * Math.PI / 2;
+        var armMesh;
+        if (big) {
+          armMesh = new T.Mesh(new T.CylinderGeometry(0.008 + size * 0.0007, 0.008 + size * 0.0007, arm, 18), M.carbon);
+          armMesh.rotation.z = Math.PI / 2; armMesh.position.x = arm / 2;
+          var clamp = new T.Mesh(new T.BoxGeometry(0.03, 0.03, 0.03), M.alu); clamp.position.x = arm * 0.18;
+          var ag = new T.Group(); ag.add(armMesh, clamp); ag.rotation.y = -ang; ag.position.y = 0.012; g.add(ag);
+        } else {
+          var as = new T.Shape(), aw = 0.012 + size * 0.0012;
+          as.moveTo(0, -aw / 2); as.lineTo(arm - 0.012, -aw / 2); as.absarc(arm, 0, aw * 0.85, -Math.PI / 2, Math.PI / 2, false); as.lineTo(0, aw / 2); as.lineTo(0, -aw / 2);
+          var ageo = new T.ExtrudeGeometry(as, { depth: 0.004 + size * 0.0003, bevelEnabled: true, bevelThickness: 0.0006, bevelSize: 0.0008, bevelSegments: 2 });
+          ageo.rotateX(Math.PI / 2);
+          armMesh = new T.Mesh(ageo, M.carbon); armMesh.rotation.y = -ang; armMesh.position.y = 0.004; g.add(armMesh);
+        }
+      }
+    }
+
+    // מנועים ומדחפים
+    for (var k = 0; k < 4; k++) {
+      var ang2 = Math.PI / 4 + k * Math.PI / 2;
+      var px = Math.cos(ang2) * arm, pz = Math.sin(ang2) * arm;
+      var mg = new T.Group(); mg.position.set(px, big ? 0.03 : 0.012, pz); g.add(mg);
+      g.userData.points['M' + (k + 1)] = new T.Vector3(px * 0.55, 0.02, pz * 0.55);
+      if (spec.motor) {
+        var st = spec.motor.stator, dia = Math.floor(st / 100) / 1000 + 0.006, ht = (st % 100) / 1000 + 0.009;
+        var bellCol = { 1404: 0x2f6fd6, 2207: 0xc42828, 2306: 0x7a2fc4, 2507: 0x1f9a6a, 2806: 0xd67a18, 2807: 0xd67a18, 3115: 0x3a3d44, 4108: 0x3a3d44, 4114: 0x3a3d44, 5010: 0x2a2c30, 5015: 0x2a2c30, 6215: 0x1f2125, 8318: 0x1f2125 }[st] || 0x777777;
+        var bellM = new T.MeshStandardMaterial({ color: bellCol, roughness: 0.28, metalness: 0.9 });
+        var prof = [[0.2, 0], [0.5, 0], [0.5, 0.15], [0.47, 0.2], [0.47, 0.85], [0.5, 0.9], [0.5, 1], [0.12, 1.02], [0.1, 1.15], [0.05, 1.15]].map(function (p) { return new T.Vector2(p[0] * dia, p[1] * ht); });
+        var bell = new T.Mesh(new T.LatheGeometry(prof, 40), bellM);
+        var base = new T.Mesh(new T.CylinderGeometry(dia * 0.46, dia * 0.5, ht * 0.18, 32), M.dark); base.position.y = ht * 0.09;
+        var wind = new T.Mesh(new T.CylinderGeometry(dia * 0.44, dia * 0.44, ht * 0.6, 24, 1, true), M.copper); wind.position.y = ht * 0.5;
+        var shaft = new T.Mesh(new T.CylinderGeometry(dia * 0.06, dia * 0.06, ht * 0.5, 10), M.steel); shaft.position.y = ht * 1.3;
+        var spinG = new T.Group(); spinG.add(bell);
+        mg.add(base, wind, spinG, shaft);
+        mg.userData.ht = ht * 1.25; mg.userData.spin = spinG;
+        var sr = dia * 0.62, sl = [];
+        for (var q = 0; q < 4; q++) { var qa = ang2 + Math.PI / 4 + q * Math.PI / 2; sl.push(new T.Vector3(px + Math.cos(qa) * sr, mg.position.y - 0.0005, pz + Math.sin(qa) * sr)); }
+        addScrews(g, 'm' + (k + 1), sl, size, spec.fast);
+      } else mg.userData.ht = 0.01;
+      if (spec.prop && spec.props !== false) {
+        var p = spec.prop, R = p.D * 0.0254 / 2;
+        var col = p.mat === 'פחמן' ? null : (p.blades === 3 ? 0xff4a14 : 0x1d8fe0);
+        var pm = col ? new T.MeshPhysicalMaterial({ color: col, roughness: 0.3, metalness: 0, transparent: true, opacity: 0.96, clearcoat: 0.3, envMapIntensity: 0.35, side: T.DoubleSide })
+          : new T.MeshPhysicalMaterial({ map: TX.carbon, color: 0xffffff, roughness: 0.3, clearcoat: 1, side: T.DoubleSide });
+        var pg = new T.Group();
+        var blades = new T.Mesh(bladeGeo(R, R * (p.blades === 3 ? 0.26 : 0.2), p.blades, !col), pm);
+        if (k % 2) blades.scale.z = -1;
+        var hub = new T.Mesh(new T.CylinderGeometry(R * 0.12, R * 0.14, R * 0.12, 20), pm);
+        var nut = new T.Mesh(new T.CylinderGeometry(R * 0.06, R * 0.07, R * 0.08, 6), M.alu); nut.position.y = R * 0.08;
+        pg.add(blades, hub, nut);
+        var blurM = new T.MeshBasicMaterial({ color: col || 0x222222, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide });
+        var blur = new T.Mesh(new T.RingGeometry(R * 0.15, R, 48), blurM); blur.rotation.x = -Math.PI / 2; pg.add(blur);
+        pg.position.y = mg.userData.ht + 0.002; mg.add(pg);
+        pg.userData = { blades: blades, blur: blur, R: R, crack: false, nut: nut };
+        var tightNut = !!(spec.fast && spec.fast['p' + (k + 1)]);
+        nut.userData.tightY = R * 0.08; nut.userData.looseY = R * 0.08 + R * 0.12; if (!tightNut) nut.position.y = nut.userData.looseY;
+        g.userData.screws['p' + (k + 1)] = [nut];
+        g.userData.screwPts['p' + (k + 1)] = new T.Vector3(px, mg.position.y + mg.userData.ht + R * 0.25, pz);
+        g.userData.props.push(pg);
+      } else g.userData.props.push(null);
+      g.userData.motors.push(mg);
+      // חוטי מנוע
+      if (spec.motor && spec.esc) {
+        var wp = [new T.Vector3(px * 0.95, mg.position.y + 0.004, pz * 0.95), new T.Vector3(px * 0.6, 0.012, pz * 0.6), new T.Vector3(px * 0.2, 0.016, pz * 0.2)];
+        var wire = new T.Mesh(new T.TubeGeometry(new T.CatmullRomCurve3(wp), 16, 0.0016 + size * 0.0001, 6), M.wireBlack); g.add(wire);
+      }
+    }
+
+    // ערימת אלקטרוניקה
+    var stackY = 0.014;
+    function board(w, y, mat) { var b = new T.Mesh(new T.BoxGeometry(w, 0.0016, w), mat || M.pcb); b.position.y = y; g.add(b);
+      for (var i = 0; i < 6; i++) { var c = new T.Mesh(new T.BoxGeometry(w * 0.16, 0.0015, w * 0.16), M.chip); c.position.set((i % 3 - 1) * w * 0.28, y + 0.0015, (i < 3 ? -1 : 1) * w * 0.2); g.add(c); }
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(function (q) { var pad = new T.Mesh(new T.BoxGeometry(w * 0.09, 0.0008, w * 0.09), M.gold); pad.position.set(q[0] * w * 0.43, y + 0.0012, q[1] * w * 0.43); g.add(pad); });
+      return b; }
+    var bw = Math.min(plateW * 0.85, big ? 0.06 : 0.032);
+    if (spec.esc) {
+      board(bw, stackY + 0.004);
+      var cap = new T.Mesh(new T.CylinderGeometry(0.004 + size * 0.0002, 0.004 + size * 0.0002, 0.014, 16), new T.MeshStandardMaterial({ color: 0x1e3f7a, roughness: 0.3, metalness: 0.4 }));
+      cap.rotation.z = Math.PI / 2; cap.position.set(0, stackY + 0.008, -bw * 0.75); g.add(cap);
+      g.userData.points.ESC = new T.Vector3(0, stackY + 0.006, -bw * 0.5);
+    }
+    if (spec.esc || spec.fc) addScrews(g, 'stack', [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(function (q) { return new T.Vector3(q[0] * bw * 0.43, stackY + (spec.fc ? 0.016 : 0.006), q[1] * bw * 0.43); }), size, spec.fast);
+    if (spec.fc) {
+      board(bw * 0.92, stackY + 0.014);
+      for (var l = 0; l < 2; l++) {
+        var lm = new T.MeshStandardMaterial({ color: l ? 0x30ff6a : 0x3aa0ff, emissive: l ? 0x30ff6a : 0x3aa0ff, emissiveIntensity: 2 });
+        var led = new T.Mesh(new T.SphereGeometry(0.0016, 8, 8), lm); led.position.set(bw * 0.35, stackY + 0.017, (l - 0.5) * 0.01); g.add(led); ledMats.push(lm);
+      }
+    }
+    // סוללה
+    if (spec.batt) {
+      var bt = spec.batt, vol = bt.w / 1000 / 2.2; // ליטר בערך
+      var bl = Math.cbrt(vol * 0.0009) * 1.9, bwid = bl * 0.5, bh = bl * 0.38;
+      bl = Math.min(bl, wb * 0.75);
+      var lab = labelTex([bt.cells + 'S ' + bt.mah, bt.C + 'C ' + (bt.chem === 'lipo' ? 'LiPo' : 'Li-ion')], bt.chem === 'lipo' ? ['#1d2b3a', '#0f1720'] : ['#1e3a24', '#0f1f12'], '#f4f1e8');
+      var batM = new T.MeshPhysicalMaterial({ map: lab, roughness: 0.35, clearcoat: 0.7, clearcoatRoughness: 0.2 });
+      var sideM = new T.MeshPhysicalMaterial({ color: bt.chem === 'lipo' ? 0x152230 : 0x163020, roughness: 0.35, clearcoat: 0.6 });
+      var batt = new T.Mesh(roundedBox(bwid, bh, bl, bh * 0.25), [sideM, sideM, batM, sideM, sideM, sideM]);
+      var by = 0.006 + (spec.frame && spec.frame.maxProp >= 10 ? 0.06 + size * 0.002 : 0.03) + 0.004 + bh / 2;
+      batt.position.y = by; g.add(batt); g.userData.batt = batt;
+      var strap = new T.Mesh(new T.BoxGeometry(bwid * 1.08, bh * 1.04, bl * 0.12), new T.MeshStandardMaterial({ color: 0xb71c1c, roughness: 0.8 })); strap.position.copy(batt.position); g.add(strap);
+      var tightStrap = !!(spec.fast && spec.fast.batt); strap.userData.tightY = strap.position.y; strap.userData.looseY = strap.position.y + bh * 0.6; strap.userData.strap = true;
+      if (!tightStrap) { strap.position.y = strap.userData.looseY; strap.scale.set(1.1, 0.3, 1); }
+      g.userData.screws.batt = [strap]; g.userData.screwPts.batt = new T.Vector3(0, by + bh * 0.7, 0);
+      var xt = new T.Mesh(new T.BoxGeometry(0.012, 0.008, 0.016), M.yellow); xt.position.set(0, by, -bl / 2 - 0.03); g.add(xt);
+      [[M.red, 0.003], [M.wireBlack, -0.003]].forEach(function (d) {
+        var c = new T.CatmullRomCurve3([new T.Vector3(d[1], by, -bl / 2), new T.Vector3(d[1], by + 0.004, -bl / 2 - 0.015), new T.Vector3(d[1], by, -bl / 2 - 0.024)]);
+        g.add(new T.Mesh(new T.TubeGeometry(c, 10, 0.0022, 6), d[0]));
+      });
+      g.userData.points.BATT = new T.Vector3(0, by, -bl / 2 - 0.03);
+      g.userData.points.BAL = new T.Vector3(bwid / 2 + 0.006, by, bl * 0.3);
+      var bal = new T.Mesh(new T.BoxGeometry(0.006, 0.006, 0.02), M.white); bal.position.copy(g.userData.points.BAL); g.add(bal);
+    }
+    // GPS
+    if (spec.gps) {
+      var mast = new T.Mesh(new T.CylinderGeometry(0.002, 0.002, 0.06, 8), M.carbon); mast.position.set(0, 0.07, wb * 0.22); g.add(mast);
+      var puck = new T.Mesh(new T.CylinderGeometry(0.022, 0.024, 0.01, 32), new T.MeshStandardMaterial({ color: spec.gps.id === 'G-RTK' ? 0xe9e9e4 : 0x1d1e22, roughness: 0.4 }));
+      puck.position.set(0, 0.1, wb * 0.22); g.add(puck);
+      addScrews(g, 'gps', [new T.Vector3(0.006, 0.042, wb * 0.22), new T.Vector3(-0.006, 0.042, wb * 0.22)], size, spec.fast);
+      var arr = new T.Mesh(new T.ConeGeometry(0.006, 0.012, 3), new T.MeshBasicMaterial({ color: 0xff5a1f })); arr.rotation.x = Math.PI / 2; arr.position.set(0, 0.106, wb * 0.22); g.add(arr);
+    }
+    // מטען של הלקוח
+    if (spec.look) {
+      var pay;
+      if (spec.look === 'cam' || spec.look === 'map') {
+        pay = new T.Group();
+        var body = new T.Mesh(roundedBox(0.06, 0.044, 0.03, 0.006), new T.MeshStandardMaterial({ color: spec.look === 'map' ? 0xe9e7e0 : 0x16171a, roughness: 0.45 }));
+        var lens = new T.Mesh(new T.CylinderGeometry(0.011, 0.012, 0.012, 24), M.black); lens.rotation.x = Math.PI / 2; lens.position.set(0, 0, 0.018);
+        var glass = new T.Mesh(new T.CircleGeometry(0.008, 24), new T.MeshPhysicalMaterial({ color: 0x223355, roughness: 0, metalness: 0.5, clearcoat: 1 })); glass.position.set(0, 0, 0.0245);
+        pay.add(body, lens, glass); pay.position.set(0, -0.022, wb * 0.18);
+      } else if (spec.look === 'race') {
+        pay = new T.Mesh(roundedBox(0.019, 0.019, 0.02, 0.003), M.black); pay.position.set(0, 0.022, plateW * 0.6);
+      } else if (spec.look === 'box') {
+        pay = new T.Mesh(roundedBox(0.16, 0.12, 0.16, 0.01), new T.MeshStandardMaterial({ color: 0xc89b62, roughness: 0.9 })); pay.position.y = -0.08;
+        var tape = new T.Mesh(new T.BoxGeometry(0.162, 0.122, 0.03), new T.MeshStandardMaterial({ color: 0xd8c9a8, roughness: 0.6 })); pay.add(tape);
+      } else if (spec.look === 'agri') {
+        pay = new T.Group();
+        var tank = new T.Mesh(new T.CylinderGeometry(0.11, 0.1, 0.2, 32), new T.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.3, transparent: true, opacity: 0.65, clearcoat: 0.5 }));
+        var liq = new T.Mesh(new T.CylinderGeometry(0.1, 0.095, 0.14, 32), new T.MeshStandardMaterial({ color: 0x2a8de0, roughness: 0.1, transparent: true, opacity: 0.85 })); liq.position.y = -0.025;
+        var bar = new T.Mesh(new T.CylinderGeometry(0.006, 0.006, wb * 0.9, 8), M.alu); bar.rotation.z = Math.PI / 2; bar.position.y = -0.12;
+        pay.add(tank, liq, bar); pay.position.y = -0.1;
+      }
+      if (pay) { g.add(pay); }
+      // רגלי נחיתה לרחפנים גדולים
+      if (big) {
+        [-1, 1].forEach(function (s) {
+          var skid = new T.Mesh(new T.CylinderGeometry(0.006, 0.006, wb * 0.6, 10), M.carbon); skid.rotation.x = Math.PI / 2; skid.position.set(s * wb * 0.18, -0.2 + (spec.look === 'agri' ? -0.05 : 0.04), 0); g.add(skid);
+          [-1, 1].forEach(function (t) { var leg = new T.Mesh(new T.CylinderGeometry(0.005, 0.005, 0.24, 8), M.carbon); leg.position.set(s * wb * 0.15, -0.09, t * wb * 0.15); leg.rotation.z = s * 0.2; g.add(leg); });
+        });
+      }
+    }
+    g.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    var bbox = new T.Box3().setFromObject(g); g.userData.bottom = bbox.min.y; g.userData.radius = Math.max(bbox.max.x - bbox.min.x, bbox.max.z - bbox.min.z) / 2;
+    return g;
+  }
+
+  function envFor(o, k) { o.traverse(function (c) { if (c.material && c.material.envMapIntensity !== undefined && !c.material.userData.keepEnv) c.material.envMapIntensity = k; }); }
+  function setDrone(spec, opts) {
+    opts = opts || {};
+    if (drone && drone.parent) drone.parent.remove(drone);
+    disposeTree(drone);
+    droneSpec = spec; ledMats = [];
+    drone = buildDrone(spec);
+    // על השולחן: מתאימים גודל לשדה הראייה
+    placeDroneOnBench(); envFor(drone, 0.55);
+    spinTarget = [0, 0, 0, 0]; spin = [0, 0, 0, 0];
+    if (opts.cracked != null && drone.userData.props[opts.cracked]) markCrack(opts.cracked);
+    if (opts.puffy && drone.userData.batt) drone.userData.batt.scale.y = 1.22;
+    if (!opts.keepCam && mode === 'shop') frameBench(true);
+    return drone;
+  }
+  function markCrack(k) {
+    var pg = drone.userData.props[k]; if (!pg) return;
+    pg.userData.crack = true;
+    var bl = pg.userData.blades; bl.material = bl.material.clone(); bl.material.color.multiplyScalar(0.7);
+    var R = pg.userData.R, crack = new T.Mesh(new T.BoxGeometry(R * 0.5, 0.0006, R * 0.02), new T.MeshBasicMaterial({ color: 0xffffff }));
+    crack.position.set(R * 0.6, 0.002, 0); crack.rotation.y = 0.4; pg.add(crack);
+    bl.scale.x = 0.93; // קצה חסר
+  }
+  function disposeTree(o) { if (!o) return; o.traverse(function (c) { if (c.geometry) c.geometry.dispose(); }); }
+  function placeDroneOnBench() {
+    var s = (typeof XR !== 'undefined' && XR.on) ? 1 : droneSpec && droneSpec.frame ? Math.min(1.25, 0.55 / Math.max(0.12, drone.userData.size)) : 1; // רחפנים גדולים מוקטנים על השולחן
+    drone.userData.benchScale = s;
+    drone.scale.setScalar(s);
+    drone.position.set(0, 0.935 - drone.userData.bottom * s, -0.75);
+    drone.rotation.set(0, 0, 0);
+    shopG.add(drone);
+  }
+
+  // ---------- מצלמה ----------
+  function frameBench(instant) {
+    var r = drone ? Math.max(0.16, drone.userData.radius * drone.userData.benchScale) : 0.25;
+    var d = 0.36 + r * 1.9;
+    tweenCam(new T.Vector3(d * 0.42, 0.95 + d * 0.42, -0.75 + d * 0.95), new T.Vector3(0, 0.97, -0.75), instant ? 0 : 1.2);
+  }
+  function tweenCam(pos, tgt, dur) {
+    if (XR.on) return;
+    if (!dur) { camera.position.copy(pos); controls.target.copy(tgt); controls.update(); camAnim = null; return; }
+    camAnim = { p0: camera.position.clone(), t0: controls.target.clone(), p1: pos, t1: tgt, s: tNow, d: dur };
+  }
+  function focusPoint(name) {
+    if (!drone || !drone.userData.points[name]) return;
+    var p = drone.userData.points[name].clone().multiplyScalar(drone.userData.benchScale).add(drone.position);
+    tweenCam(p.clone().add(new T.Vector3(0.18, 0.22, 0.26)), p, 0.8);
+  }
+
+  // ---------- נקודות מדידה ----------
+  var probeTex = null;
+  function showProbes(list) {
+    probeSprites.forEach(function (s) { s.parent && s.parent.remove(s); }); probeSprites = [];
+    if (!list || !drone) return;
+    if (!probeTex) probeTex = canvasTex(64, 64, function (g) { var gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,120,40,0.95)'); gr.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
+    list.forEach(function (n) {
+      var pt = drone.userData.points[n]; if (!pt) return;
+      var s = new T.Sprite(new T.SpriteMaterial({ map: probeTex, depthTest: false, transparent: true }));
+      s.scale.setScalar(0.03 / drone.userData.benchScale); s.position.copy(pt); s.userData.name = n; s.renderOrder = 10;
+      drone.add(s); probeSprites.push(s);
+    });
+  }
+
+  // ---------- הברגה ----------
+  var tightenQ = [], screwSprites = [], onScrewPick = null, onScrewTick = null;
+  function tighten(group, done) {
+    if (!drone || !drone.userData.screws[group]) { done && done(); return; }
+    drone.userData.screws[group].forEach(function (m, i) { tightenQ.push({ m: m, s: null, delay: i * 0.38, d: 0.34, last: i === drone.userData.screws[group].length - 1 ? done : null, group: group }); });
+  }
+  function updateTighten(dt) {
+    for (var i = tightenQ.length - 1; i >= 0; i--) {
+      var q = tightenQ[i]; if (q.delay > 0) { q.delay -= dt; continue; }
+      if (q.s === null) { q.s = 0; onScrewTick && onScrewTick('start', q.group); }
+      q.s += dt / q.d; var k = Math.min(1, q.s), m = q.m, u = m.userData;
+      if (u.strap) { m.position.y = u.looseY + (u.tightY - u.looseY) * k; m.scale.set(1.1 - 0.1 * k, 0.3 + 0.74 * k, 1); }
+      else { m.position.y = u.looseY + (u.tightY - u.looseY) * k; m.rotation.y += dt * 40; m.rotation.z = 0.25 * (1 - k); }
+      if (k >= 1) { tightenQ.splice(i, 1); onScrewTick && onScrewTick('end', q.group); q.last && q.last(); }
+    }
+  }
+  var screwTex = null;
+  function showScrewSpots(groups) {
+    screwSprites.forEach(function (s) { s.parent && s.parent.remove(s); }); screwSprites = [];
+    if (!groups || !drone) return;
+    if (!screwTex) screwTex = canvasTex(64, 64, function (g) { var gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(120,210,255,0.95)'); gr.addColorStop(1, 'rgba(80,180,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
+    groups.forEach(function (n) {
+      var pt = drone.userData.screwPts[n]; if (!pt) return;
+      var s = new T.Sprite(new T.SpriteMaterial({ map: screwTex, depthTest: false, transparent: true }));
+      s.scale.setScalar(0.035 / (drone.userData.benchScale || 1)); s.position.copy(pt); s.userData.group = n; s.renderOrder = 11;
+      drone.add(s); screwSprites.push(s);
+    });
+  }
+  function screwWorld(n) { var v = drone.userData.screwPts[n].clone(); return drone.localToWorld(v); }
+  function focusScrew(n) {
+    if (!drone || !drone.userData.screwPts[n]) return;
+    var p = screwWorld(n); tweenCam(p.clone().add(new T.Vector3(0.16, 0.2, 0.24)), p, 0.6);
+  }
+
+  // ---------- עשן וניצוצות ----------
+  var smokeTex;
+  function smokeAt(pos, n, dark) {
+    if (!smokeTex) smokeTex = canvasTex(64, 64, function (g) { var gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
+    for (var i = 0; i < n; i++) {
+      var m = new T.SpriteMaterial({ map: smokeTex, color: dark ? 0x2a2a2a : 0xbbbbbb, transparent: true, opacity: 0.8, depthWrite: false });
+      var s = new T.Sprite(m); s.position.copy(pos); s.scale.setScalar(0.03);
+      s.userData = { v: new T.Vector3((Math.random() - 0.5) * 0.08, 0.15 + Math.random() * 0.15, (Math.random() - 0.5) * 0.08), life: 0, max: 2 + Math.random() * 1.5, delay: i * 0.05 };
+      scene.add(s); smokeParts.push(s);
+    }
+  }
+  function sparkAt(pos, n) {
+    for (var i = 0; i < n; i++) {
+      var s = new T.Mesh(new T.SphereGeometry(0.0025, 4, 4), new T.MeshBasicMaterial({ color: 0xffc65a }));
+      s.position.copy(pos); s.userData = { v: new T.Vector3((Math.random() - 0.5) * 1.2, Math.random() * 1.2, (Math.random() - 0.5) * 1.2), life: 0 };
+      scene.add(s); sparks.push(s);
+    }
+  }
+  function motorWorld(k) { var v = new T.Vector3(); drone.userData.motors[k].getWorldPosition(v); return v; }
+
+  // ---------- טיסת ניסיון ----------
+  // plan: {result:'ok'|'nolift'|'burn'|'crash'|'flip'|'wobble', burnMotor, twr, hoverThrottle}
+  function startFlight(plan, onEvent) {
+    mode = 'field'; renderer.toneMappingExposure = 0.42; shopG.visible = false; fieldG.visible = true; scene.environment = pmremField; scene.background = null;
+    drone.parent && drone.parent.remove(drone); fieldG.add(drone);
+    var fs = Math.max(1, 0.35 / drone.userData.size); // רחפנים קטנים נראים טוב יותר מעט גדולים
+    drone.scale.setScalar(Math.min(fs, 1.6));
+    drone.userData.fieldScale = drone.scale.x; envFor(drone, 1);
+    drone.position.set(0, 0.05 - drone.userData.bottom * drone.scale.x, 0); drone.rotation.set(0, 0, 0);
+    flight = { plan: plan, t: 0, on: onEvent, done: false, fired: {} };
+    var sz0 = drone.userData.size * drone.scale.x; camera.position.set(0.7 + sz0 * 2.2, 0.35 + sz0 * 0.8, 1.0 + sz0 * 2.6); controls.target.set(0, 0.15, 0); controls.update();
+  }
+  function endFlight() {
+    flight = null; mode = 'shop'; renderer.toneMappingExposure = 1.0; fieldG.visible = false; shopG.visible = true; scene.environment = pmremShop; scene.background = new T.Color(0x14161a);
+    if (drone) { drone.parent && drone.parent.remove(drone); placeDroneOnBench(); envFor(drone, 0.55); }
+    spinTarget = [0, 0, 0, 0]; frameBench(true);
+  }
+  function updateFlight(dt) {
+    var f = flight, p = f.plan, t = (f.t += dt), d = drone, base = 0.05 - d.userData.bottom * d.scale.x;
+    function fire(name, data) { if (!f.fired[name]) { f.fired[name] = 1; f.on && f.on(name, data); } }
+    var agile = Math.min(1, (p.twr || 2) / 6);
+    // שלב 1: סיבוב מנועים
+    if (t < 1.6) { for (var i = 0; i < 4; i++) spinTarget[i] = t > 0.3 + i * 0.12 ? 0.25 : 0; fire('arm'); }
+    else if (p.result === 'nolift') {
+      for (var j = 0; j < 4; j++) spinTarget[j] = 1;
+      d.position.y = base + Math.abs(Math.sin(t * 9)) * 0.01; d.rotation.z = Math.sin(t * 13) * 0.02;
+      if (t > 3) fire('nolift'); if (t > 5.5) fire('end');
+    } else if (p.result === 'flip') {
+      for (var q = 0; q < 4; q++) spinTarget[q] = 0.8;
+      var k = Math.min(1, (t - 1.6) / 0.6); d.position.y = base + k * 0.25; d.rotation.z = k * k * 2.6; d.position.x = k * 0.4;
+      if (k >= 1) { d.position.y = Math.max(base, d.position.y - (t - 2.2) * 2); if (t > 2.4) { spinTarget = [0, 0, 0, 0]; fire('crash'); } }
+      if (t > 4.5) fire('end');
+    } else {
+      // המראה ומסלול
+      for (var m = 0; m < 4; m++) spinTarget[m] = 0.55 + (p.hoverThrottle || 0.5) * 0.4;
+      var tt = t - 1.6, alt = Math.min(3.2, tt * (0.8 + agile * 2.5));
+      var R = 6 + agile * 6, w = 0.25 + agile * 0.6, s = Math.max(0, tt - 1.6);
+      var x = Math.sin(s * w) * R * Math.min(1, s / 2), z = Math.sin(s * w * 2) * R * 0.45 * Math.min(1, s / 2);
+      var vx = Math.cos(s * w) * R * w, vz = Math.cos(s * w * 2) * R * 0.9 * w;
+      d.position.set(x, base + alt + (p.result === 'wobble' ? Math.sin(t * 17) * 0.05 : 0), z);
+      d.rotation.z = -vx * 0.035 * (s > 0 ? 1 : 0); d.rotation.x = vz * 0.035 * (s > 0 ? 1 : 0);
+      if (p.result === 'wobble') { d.rotation.z += Math.sin(t * 23) * 0.12; d.rotation.x += Math.cos(t * 19) * 0.1; }
+      if (p.result === 'burn' && t > 4.5) {
+        var bm = p.burnMotor || 0;
+        if (!f.fired.burn) { smokeAt(motorWorld(bm), 30, true); sparkAt(motorWorld(bm), 20); }
+        fire('burn');
+        spinTarget[bm] = 0; f.fall = (f.fall || 0) + dt;
+        d.position.y = Math.max(base, base + alt - f.fall * f.fall * 4.9);
+        d.rotation.z += f.fall * 3; d.rotation.x += f.fall * 1.5;
+        if (d.position.y <= base + 0.001) { spinTarget = [0, 0, 0, 0]; fire('crash'); }
+        if (t > 8) fire('end');
+      } else if (p.result !== 'burn') {
+        if (t > 4) fire('airborne');
+        var dur = 12;
+        if (s > dur) { // חזרה ונחיתה
+          var k2 = Math.min(1, (s - dur) / 2.5);
+          d.position.x *= 1 - k2; d.position.z *= 1 - k2; d.position.y = base + alt * (1 - k2); d.rotation.set(0, 0, 0);
+          if (k2 >= 1) { spinTarget = [0, 0, 0, 0]; fire('landed'); }
+          if (s > dur + 3.5) fire('end');
+        }
+      }
+    }
+    // מצלמה עוקבת
+    if (camFree) return;
+    var target = d.position.clone(); target.y += 0.1;
+    controls.target.lerp(target, 0.08);
+    var sz = d.userData.size * d.scale.x, want = target.clone().add(new T.Vector3(0.7 + sz * 2.2, 0.35 + sz * 0.8, 1.0 + sz * 2.6));
+    camera.position.lerp(want, 0.04);
+  }
+
+  // ---------- לולאה ----------
+  function tick(dt) {
+    tNow += dt;
+    if (camAnim) {
+      var k = Math.min(1, (tNow - camAnim.s) / camAnim.d), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      camera.position.lerpVectors(camAnim.p0, camAnim.p1, e); controls.target.lerpVectors(camAnim.t0, camAnim.t1, e);
+      if (k >= 1) camAnim = null;
+    }
+    if (flight) updateFlight(dt);
+    updateTighten(dt);
+    screwSprites.forEach(function (sp, i) { sp.material.opacity = 0.65 + Math.sin(tNow * 5 + i) * 0.35; });
+    if (drone) {
+      for (var i = 0; i < 4; i++) {
+        spin[i] += (spinTarget[i] - spin[i]) * Math.min(1, dt * 3);
+        var mg = drone.userData.motors[i], pg = drone.userData.props[i];
+        var w = spin[i] * 60 * spinDir[i] * (twitch[i] ? 0 : 1);
+        if (twitch[i]) { if (mg.userData.spin) mg.userData.spin.rotation.y = Math.sin(tNow * 90) * 0.06; }
+        else if (mg.userData.spin) mg.userData.spin.rotation.y += w * dt;
+        if (pg) {
+          pg.rotation.y += w * dt;
+          var bl = Math.min(1, Math.abs(spin[i]) * 2.2);
+          pg.userData.blur.material.opacity = bl * 0.35;
+          pg.userData.blades.material.opacity = pg.userData.blades.material.transparent ? 0.96 * (1 - bl * 0.75) : 1;
+          pg.userData.blades.visible = bl < 0.95 || !pg.userData.blades.material.map;
+        }
+      }
+      ledMats.forEach(function (m, j) { m.emissiveIntensity = 1.2 + Math.sin(tNow * (j ? 3 : 7)) * 1; });
+      if (mode === 'shop' && !camAnim && controls.autoRotate) { }
+    }
+    for (var s = smokeParts.length - 1; s >= 0; s--) {
+      var p = smokeParts[s], u = p.userData;
+      if (u.delay > 0) { u.delay -= dt; continue; }
+      u.life += dt; p.position.addScaledVector(u.v, dt); p.scale.setScalar(0.03 + u.life * 0.35); p.material.opacity = Math.max(0, 0.7 * (1 - u.life / u.max));
+      if (u.life > u.max) { scene.remove(p); smokeParts.splice(s, 1); }
+    }
+    for (var q = sparks.length - 1; q >= 0; q--) {
+      var sp = sparks[q], v = sp.userData; v.life += dt; v.v.y -= 9.8 * dt; sp.position.addScaledVector(v.v, dt);
+      if (v.life > 0.8) { scene.remove(sp); sparks.splice(q, 1); }
+    }
+    updateXR(dt);
+    if (!XR.on) controls.update();
+    renderer.render(scene, camera);
+  }
+  function loop() {
+    if (manual) return;
+    var dt = Math.min(0.05, clock.getDelta());
+    tick(dt);
+  }
+
+  function resize() {
+    var el = renderer.domElement.parentElement, w = el.clientWidth, h = el.clientHeight;
+    renderer.setSize(w, h, false); camera.aspect = w / h;
+    var sh = document.getElementById('sheet'), open = sh && !sh.hidden && mode === 'shop';
+    var offX = (w >= 820 && open) ? 220 : 0, offY = (w < 820 && open) ? Math.round(Math.min(sh.offsetHeight, h * 0.52) * 0.45) : 0;
+    if (offX || offY) camera.setViewOffset(w, h, offX, offY, w, h); else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+  }
+
+  function init(container) {
+    renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: !!window.__record });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.75 : 2));
+    renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+    renderer.physicallyCorrectLights = true;
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+    scene = new T.Scene(); scene.background = new T.Color(0x14161a);
+    scene.fog = null;
+    camera = new T.PerspectiveCamera(40, 1, 0.01, 5000);
+    controls = new T.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistance = 0.12; controls.maxDistance = 6; controls.maxPolarAngle = Math.PI * 0.49; controls.enablePan = false;
+    makeTextures(); makeMats();
+    var pm = new T.PMREMGenerator(renderer);
+    pmremShop = pm.fromScene(new T.RoomEnvironment(), 0.04).texture;
+    buildShop(); buildField();
+    var skyScene = new T.Scene(); var sky2 = new T.Sky(); sky2.scale.setScalar(100); sky2.material.uniforms.sunPosition.value.copy(sky.material.uniforms.sunPosition.value);
+    ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG'].forEach(function (k) { sky2.material.uniforms[k].value = sky.material.uniforms[k].value; });
+    skyScene.add(sky2); pmremField = pm.fromScene(skyScene).texture;
+    scene.environment = pmremShop;
+    shopG.traverse(function (o) { if (o.material && o.material.envMapIntensity !== undefined && o.material.envMapIntensity === 1) o.material.envMapIntensity = 0.2; });
+    clock = new T.Clock();
+    resize(); window.addEventListener('resize', resize);
+    if (window.ResizeObserver) { var ro = new ResizeObserver(resize); ro.observe(container); }
+    renderer.domElement.addEventListener('pointerup', function (e) {
+      var r = renderer.domElement.getBoundingClientRect();
+      if (screwSprites.length && onScrewPick) {
+        pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1); raycaster.setFromCamera(pointer, camera);
+        var bs = null, bsd = 1e9; screwSprites.forEach(function (s) { var wp = new T.Vector3(); s.getWorldPosition(wp); var d = raycaster.ray.distanceToPoint(wp); if (d < bsd) { bsd = d; bs = s; } });
+        if (bs && bsd < 0.03) { onScrewPick(bs.userData.group); return; }
+      }
+      if (!onPick || !probeSprites.length) return;
+      pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+      raycaster.setFromCamera(pointer, camera);
+      var best = null, bd = 1e9;
+      probeSprites.forEach(function (s) { var wp = new T.Vector3(); s.getWorldPosition(wp); var d = raycaster.ray.distanceToPoint(wp); if (d < bd) { bd = d; best = s; } });
+      if (best && bd < 0.03) onPick(best.userData.name);
+    });
+    setupXR();
+    renderer.setAnimationLoop(loop);
+  }
+
+
+  // ================= מצב VR (WebXR) =================
+  var XR = { on: false, rig: null, ctrls: [], panel: null, pctx: null, ptex: null, btns: [], page: 0, viewFn: null, guide: null, drill: null, lastCollect: 0, grab: null, hover: null, screwHot: null };
+  var skinM = null;
+  function capsule(len, r) {
+    var g = new T.Group();
+    var c = new T.Mesh(new T.CylinderGeometry(r, r * 0.92, len, 12), skinM); c.rotation.x = Math.PI / 2; c.position.z = -len / 2;
+    var s = new T.Mesh(new T.SphereGeometry(r, 12, 10), skinM);
+    var tip = new T.Mesh(new T.SphereGeometry(r * 0.92, 12, 10), skinM); tip.position.z = -len;
+    g.add(c, s, tip); return g;
+  }
+  function makeHand(left) {
+    if (!skinM) skinM = new T.MeshPhysicalMaterial({ color: 0xd9a07f, roughness: 0.55, sheen: 0.4, sheenColor: new T.Color(0xffc9b0), clearcoat: 0.05 });
+    var hand = new T.Group(), flat = new T.Group(); hand.add(flat);
+    var palm = new T.Mesh(roundedBox(0.075, 0.026, 0.085, 0.012), skinM); palm.position.z = -0.005; flat.add(palm);
+    var fingers = [], defs = [[-0.027, [0.042, 0.026, 0.02], 0.0085], [-0.009, [0.047, 0.029, 0.022], 0.009], [0.009, [0.044, 0.027, 0.021], 0.0085], [0.026, [0.035, 0.021, 0.018], 0.0075]];
+    defs.forEach(function (d) {
+      var base = new T.Group(); base.position.set(d[0], 0, -0.047); flat.add(base);
+      var segs = [], parent = base;
+      d[1].forEach(function (L) { var sg = new T.Group(); sg.add(capsule(L, d[2])); parent.add(sg); segs.push(sg); var nxt = new T.Group(); nxt.position.z = -L; sg.add(nxt); parent = nxt; });
+      fingers.push(segs);
+    });
+    var tb = new T.Group(); tb.position.set(-0.036, -0.004, 0.012); tb.rotation.y = 0.75; tb.rotation.z = -0.4; flat.add(tb);
+    var t1 = new T.Group(); t1.add(capsule(0.035, 0.011)); tb.add(t1); var t2n = new T.Group(); t2n.position.z = -0.035; t1.add(t2n);
+    var t2 = new T.Group(); t2.add(capsule(0.028, 0.0095)); t2n.add(t2); var t3n = new T.Group(); t3n.position.z = -0.028; t2.add(t3n);
+    var t3 = new T.Group(); t3.add(capsule(0.022, 0.009)); t3n.add(t3);
+    var wrist = new T.Mesh(new T.CylinderGeometry(0.03, 0.028, 0.05, 16), skinM); wrist.rotation.x = Math.PI / 2; wrist.position.z = 0.06; wrist.scale.x = 1.35; flat.add(wrist);
+    if (left) flat.scale.x = -1;
+    flat.rotation.z = left ? Math.PI / 2 : -Math.PI / 2; flat.rotation.x = -0.35; flat.position.set(left ? 0.01 : -0.01, 0, 0.03);
+    hand.userData = { fingers: fingers, thumb: [t1, t2, t3] };
+    hand.traverse(function (o) { o.castShadow = true; });
+    return hand;
+  }
+  function curlHand(h, trig, grip, thumbDown) {
+    var f = h.userData.fingers;
+    f.forEach(function (segs, i) { var c = i === 0 ? trig : grip; segs[0].rotation.x = -c * 1.2; segs[1].rotation.x = -c * 1.4; segs[2].rotation.x = -c * 1.0; });
+    var t = h.userData.thumb; t[1].rotation.x = -(thumbDown ? 0.7 : 0.2); t[2].rotation.x = -(thumbDown ? 0.6 : 0.2);
+  }
+  function makeDrill() {
+    var d = new T.Group();
+    var orange = new T.MeshPhysicalMaterial({ color: 0xff5a1f, roughness: 0.45, clearcoat: 0.35 });
+    var shell = new T.MeshPhysicalMaterial({ color: 0x2a2c30, roughness: 0.55, clearcoat: 0.2 });
+    var rubber = new T.MeshStandardMaterial({ color: 0x141517, roughness: 0.95 });
+    // גוף המנוע: פרופיל מסובב לאורך ציר Z
+    var prof = [[0, 0.07], [0.018, 0.068], [0.026, 0.05], [0.028, 0.0], [0.027, -0.04], [0.022, -0.075], [0.016, -0.085], [0, -0.086]].map(function (p) { return new T.Vector2(p[0], p[1]); });
+    var body = new T.Mesh(new T.LatheGeometry(prof, 32), shell); body.rotation.x = -Math.PI / 2; body.position.set(0, 0.035, -0.035);
+    var side = new T.Mesh(new T.CylinderGeometry(0.0285, 0.0285, 0.07, 32, 1, true, -0.9, 1.8), orange); side.rotation.x = Math.PI / 2; side.position.set(0, 0.035, -0.025);
+    d.add(body, side);
+    for (var i = 0; i < 5; i++) { var v = new T.Mesh(new T.BoxGeometry(0.002, 0.012, 0.004), rubber); v.position.set(0.026, 0.04, 0.012 + i * 0.008); d.add(v); var v2 = v.clone(); v2.position.x = -0.026; d.add(v2); }
+    var handle = new T.Mesh(roundedBox(0.03, 0.1, 0.036, 0.012), rubber); handle.position.set(0, -0.022, 0.008); handle.rotation.x = 0.18;
+    var grip = new T.Mesh(roundedBox(0.031, 0.07, 0.02, 0.008), orange); grip.position.set(0, -0.02, 0.022); grip.rotation.x = 0.18;
+    var pack = new T.Mesh(roundedBox(0.052, 0.034, 0.078, 0.01), shell); pack.position.set(0, -0.085, 0.012);
+    var stripe = new T.Mesh(new T.BoxGeometry(0.053, 0.006, 0.079), orange); stripe.position.set(0, -0.072, 0.012);
+    var led = new T.Mesh(new T.SphereGeometry(0.003, 8, 8), new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffee, emissiveIntensity: 2 })); led.position.set(0, -0.004, -0.02);
+    var trig = new T.Mesh(roundedBox(0.01, 0.022, 0.012, 0.004), shell); trig.position.set(0, 0.006, -0.012);
+    d.add(handle, grip, pack, stripe, led, trig);
+    var chuck = new T.Group(); chuck.position.set(0, 0.035, -0.125);
+    var c1 = new T.Mesh(new T.CylinderGeometry(0.014, 0.017, 0.026, 28), new T.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.4, metalness: 0.6 })); c1.rotation.x = Math.PI / 2;
+    var c2 = new T.Mesh(new T.CylinderGeometry(0.009, 0.013, 0.012, 24), M.steel); c2.rotation.x = Math.PI / 2; c2.position.z = -0.018;
+    for (var k = 0; k < 10; k++) { var r = new T.Mesh(new T.BoxGeometry(0.0015, 0.003, 0.022), M.black); var a = k / 10 * Math.PI * 2; r.position.set(Math.cos(a) * 0.0155, Math.sin(a) * 0.0155, 0); r.rotation.z = a; chuck.add(r); }
+    chuck.add(c1, c2); d.add(chuck);
+    var bit = new T.Group(); bit.position.set(0, 0.035, -0.16);
+    var hex = new T.Mesh(new T.CylinderGeometry(0.0032, 0.0032, 0.03, 6), M.steel); hex.rotation.x = Math.PI / 2;
+    var tipc = new T.Mesh(new T.ConeGeometry(0.0032, 0.012, 4), M.steel); tipc.rotation.x = -Math.PI / 2; tipc.position.z = -0.021;
+    bit.add(hex, tipc); d.add(bit);
+    var tip = new T.Object3D(); tip.position.set(0, 0.035, -0.188); d.add(tip);
+    d.userData = { tip: tip, chuck: chuck, bit: bit };
+    d.traverse(function (o) { o.castShadow = true; });
+    return d;
+  }
+  // ---------- לוח תפריט צף ----------
+  function makePanel() {
+    var c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
+    XR.pctx = c.getContext('2d'); XR.ptex = new T.CanvasTexture(c); XR.ptex.encoding = T.sRGBEncoding;
+    var m = new T.Mesh(new T.PlaneGeometry(0.62, 0.62), new T.MeshBasicMaterial({ map: XR.ptex, transparent: true }));
+    m.position.set(-0.62, 1.32, -0.55); m.rotation.y = 0.55; m.renderOrder = 5;
+    XR.panel = m; scene.add(m); m.visible = false;
+    var gc = document.createElement('canvas'); gc.width = 1024; gc.height = 640; var gt = new T.CanvasTexture(gc); gt.encoding = T.sRGBEncoding;
+    drawGuide(gc.getContext('2d'));
+    XR.guide = new T.Mesh(new T.PlaneGeometry(0.8, 0.5), new T.MeshBasicMaterial({ map: gt, transparent: true }));
+    XR.guide.position.set(0, 1.45, -0.95); scene.add(XR.guide); XR.guide.visible = false;
+  }
+  function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  function drawGuide(g) {
+    g.fillStyle = 'rgba(16,18,22,0.95)'; rr(g, 0, 0, 1024, 640, 40); g.fill();
+    g.direction = 'rtl'; g.textAlign = 'right'; g.fillStyle = '#f3f1ec'; g.font = '900 54px Heebo, Arial'; g.fillText('הכפתורים בבקרים', 960, 90);
+    var rows = [['הדק (אצבע)', 'לחיצה בתפריט · הפעלת המברגה'], ['אחיזה (צד)', 'יד שמאל: לתפוס ולסובב את הרחפן'], ['ג׳ויסטיק', 'לסובב את הרחפן על השולחן'], ['A או X', 'להציג או להסתיר את התפריט'], ['B או Y', 'להציג שוב את ההסבר הזה']];
+    rows.forEach(function (r, i) {
+      var y = 170 + i * 88; g.fillStyle = '#ff5a1f'; rr(g, 600, y - 46, 360, 64, 18); g.fill();
+      g.fillStyle = '#1a0b04'; g.font = '800 34px Heebo, Arial'; g.fillText(r[0], 940, y - 2);
+      g.fillStyle = '#f3f1ec'; g.font = '500 34px Heebo, Arial'; g.fillText(r[1], 570, y - 2);
+    });
+    g.fillStyle = '#a7adb5'; g.font = '500 28px Heebo, Arial'; g.fillText('המברגה ביד ימין. מקרבים אותה לבורג שזוהר ולוחצים על ההדק.', 960, 610);
+  }
+  function wrapText(g, t, x, y, maxW, lh, maxLines) {
+    var words = String(t).split(' '), line = '', n = 0;
+    for (var i = 0; i < words.length; i++) {
+      var test = line ? line + ' ' + words[i] : words[i];
+      if (g.measureText(test).width > maxW && line) { g.fillText(line, x, y); y += lh; line = words[i]; if (++n >= maxLines - 1) { line = line + '…'; break; } }
+      else line = test;
+    }
+    g.fillText(line, x, y); return y + lh;
+  }
+  function collectUI() {
+    var root = null, modal = document.getElementById('modal'), shop = document.getElementById('shop');
+    if (!modal.hidden) root = modal; else if (!shop.hidden) root = shop; else { var sh = document.getElementById('sheet'); root = sh && !sh.hidden ? sh.querySelector('section:not([hidden])') : null; }
+    var view = { title: '', lines: [], btns: [] };
+    if (!root) return view;
+    var h2 = root.querySelector('h2'), task = root.querySelector('.task');
+    view.title = (h2 && h2.textContent) || (task && task.textContent) || '';
+    [].forEach.call(root.querySelectorAll('#modalBody p, .reading, .screws span, .meters div, .readout div, .checks li'), function (e) { if (view.lines.length < 5) view.lines.push(e.textContent.replace(/\s+/g, ' ').trim()); });
+    [].forEach.call(root.querySelectorAll('button'), function (b) {
+      if (b.offsetParent === null && !root.contains(b)) return;
+      var label = b.textContent.replace(/\s+/g, ' ').trim(), it = b.closest('.item');
+      if (it) { var tt = it.querySelector('.ititle'); label = (tt ? tt.textContent.trim() : '') + ' · ' + label; }
+      view.btns.push({ t: label, el: b, primary: b.classList.contains('primary'), on: b.classList.contains('on') || b.classList.contains('full') });
+    });
+    return view;
+  }
+  function drawPanel() {
+    var g = XR.pctx, v = collectUI(); XR.btns = [];
+    g.clearRect(0, 0, 1024, 1024); g.fillStyle = 'rgba(16,18,22,0.94)'; rr(g, 0, 0, 1024, 1024, 40); g.fill();
+    g.direction = 'rtl'; g.textAlign = 'right'; g.fillStyle = '#f3f1ec'; g.font = '900 46px Heebo, Arial';
+    var y = wrapText(g, v.title || 'סדנת הרחפנים', 970, 80, 920, 54, 2);
+    g.font = '500 30px Heebo, Arial'; g.fillStyle = '#c8ccd2';
+    v.lines.forEach(function (l) { y = wrapText(g, l, 970, y, 920, 38, 2); });
+    y += 10;
+    var per = 10, pages = Math.max(1, Math.ceil(v.btns.length / per)); if (XR.page >= pages) XR.page = 0;
+    var list = v.btns.slice(XR.page * per, XR.page * per + per), bw = 450, bh = 70;
+    list.forEach(function (b, i) {
+      var col = i % 2, row = Math.floor(i / 2), x = col ? 40 : 534, by = y + row * (bh + 14);
+      if (by + bh > 900) return;
+      var hot = XR.hover && XR.hover.el === b.el;
+      g.fillStyle = b.primary ? '#ff5a1f' : b.on ? 'rgba(143,211,255,0.25)' : 'rgba(255,255,255,0.09)'; if (hot) g.fillStyle = b.primary ? '#ff8050' : 'rgba(255,255,255,0.25)';
+      rr(g, x, by, bw, bh, 18); g.fill();
+      g.fillStyle = b.primary ? '#1a0b04' : '#f3f1ec'; g.font = '700 28px Heebo, Arial';
+      var t = b.t; while (g.measureText(t).width > bw - 30 && t.length > 4) t = t.slice(0, -2); if (t !== b.t) t += '…';
+      g.fillText(t, x + bw - 18, by + 46);
+      XR.btns.push({ x: x, y: by, w: bw, h: bh, el: b.el });
+    });
+    if (pages > 1) {
+      [['הבא ←', 40, function () { XR.page = (XR.page + 1) % pages; }], ['→ הקודם', 534, function () { XR.page = (XR.page - 1 + pages) % pages; }]].forEach(function (p) {
+        g.fillStyle = 'rgba(143,211,255,0.2)'; rr(g, p[1], 920, 450, 70, 18); g.fill(); g.fillStyle = '#8fd3ff'; g.font = '700 28px Heebo, Arial'; g.fillText(p[0] + '  (' + (XR.page + 1) + '/' + pages + ')', p[1] + 430, 966);
+        XR.btns.push({ x: p[1], y: 920, w: 450, h: 70, fn: p[2] });
+      });
+    }
+    XR.ptex.needsUpdate = true;
+  }
+  function pulse(gp, v, ms) { try { var h = gp && gp.hapticActuators && gp.hapticActuators[0]; if (h && h.pulse) h.pulse(v, ms); } catch (e) { } }
+  function vrPulse(v, ms) { XR.ctrls.forEach(function (c) { pulse(c.gp, v, ms); }); }
+  function setupXR() {
+    renderer.xr.enabled = true;
+    XR.rig = new T.Group(); scene.add(XR.rig);
+    makePanel();
+    for (var i = 0; i < 2; i++) (function (i) {
+      var ray = renderer.xr.getController(i), grip = renderer.xr.getControllerGrip(i), handJ = renderer.xr.getHand(i);
+      XR.rig.add(ray, grip, handJ);
+      var line = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3(0, 0, -1)]), new T.LineBasicMaterial({ color: 0x8fd3ff, transparent: true, opacity: 0.6 }));
+      line.scale.z = 0.6; ray.add(line);
+      var c = { ray: ray, grip: grip, hand: null, line: line, gp: null, side: 'right', prev: {}, joints: null, handJ: handJ };
+      grip.addEventListener('connected', function (e) {
+        var src = e.data; c.gp = src.gamepad; c.side = src.handedness || 'right';
+        if (src.hand) { c.tracked = true; return; }
+        c.hand = makeHand(c.side === 'left'); grip.add(c.hand);
+        if (c.side === 'right') { XR.drill = makeDrill(); XR.drill.position.set(0.0, 0.0, 0.0); grip.add(XR.drill); c.drill = XR.drill; }
+      });
+      grip.addEventListener('disconnected', function () { if (c.hand) grip.remove(c.hand); if (c.drill) grip.remove(c.drill); c.hand = c.drill = null; c.gp = null; });
+      handJ.addEventListener('connected', function (e) { if (!e.data.hand) return; c.tracked = true; c.gp = e.data.gamepad; c.side = e.data.handedness; });
+      XR.ctrls.push(c);
+    })(i);
+    renderer.xr.addEventListener('sessionstart', function () {
+      XR.on = true; controls.enabled = false; camera.clearViewOffset();
+      XR.rig.position.set(0, 0, 0); XR.panel.visible = true; XR.guide.visible = true; setTimeout(function () { XR.guide.visible = false; }, 12000);
+      if (drone && mode === 'shop') placeDroneOnBench();
+      drawPanel();
+    });
+    renderer.xr.addEventListener('sessionend', function () { XR.on = false; controls.enabled = true; XR.panel.visible = false; XR.guide.visible = false; resize(); });
+    // כפתור כניסה
+    if (navigator.xr && navigator.xr.isSessionSupported) {
+      navigator.xr.isSessionSupported('immersive-vr').then(function (ok) {
+        var b = document.getElementById('vrBtn'); if (!b) return;
+        if (ok) { b.hidden = false; b.onclick = function () {
+          navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] }).then(function (sess) { renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setSession(sess); }).catch(function (e) { window.__vrError && window.__vrError(e); });
+        }; }
+        else window.__vrUnavailable && window.__vrUnavailable();
+      }).catch(function () { window.__vrUnavailable && window.__vrUnavailable(); });
+    } else setTimeout(function () { window.__vrUnavailable && window.__vrUnavailable(); }, 0);
+  }
+  var tmpM = new T.Matrix4(), tmpV = new T.Vector3(), tmpQ = new T.Quaternion();
+  function updateXR(dt) {
+    if (!XR.on) return;
+    if (tNow - XR.lastCollect > 0.35) { XR.lastCollect = tNow; drawPanel(); }
+    var panelHit = null;
+    XR.ctrls.forEach(function (c) {
+      var gp = c.gp; if (!gp) return;
+      var b = gp.buttons || [], ax = gp.axes || [];
+      var trig = b[0] ? b[0].value : 0, sq = b[1] ? b[1].value : 0;
+      var pressed = function (k) { return b[k] && b[k].pressed; }, edge = function (k) { var p = pressed(k), was = c.prev[k]; c.prev[k] = p; return p && !was; };
+      if (c.hand) curlHand(c.hand, c.drill ? Math.max(0.35, trig) : trig, c.drill ? 1 : sq, c.drill || sq > 0.5);
+      // קרן לתפריט
+      tmpM.identity().extractRotation(c.ray.matrixWorld);
+      raycaster.ray.origin.setFromMatrixPosition(c.ray.matrixWorld); raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tmpM);
+      var hit = XR.panel.visible ? raycaster.intersectObject(XR.panel)[0] : null;
+      c.line.scale.z = hit ? hit.distance : 0.6; c.line.visible = !c.drill || !!hit;
+      if (hit) {
+        var px = hit.uv.x * 1024, py = (1 - hit.uv.y) * 1024, hb = null;
+        XR.btns.forEach(function (bt) { if (px >= bt.x && px <= bt.x + bt.w && py >= bt.y && py <= bt.y + bt.h) hb = bt; });
+        if (hb && (!XR.hover || XR.hover.el !== hb.el || XR.hover.fn !== hb.fn)) { XR.hover = hb; pulse(gp, 0.15, 15); drawPanel(); }
+        panelHit = c;
+        if (edge(0) && hb) { pulse(gp, 0.5, 40); if (hb.fn) hb.fn(); else hb.el.click(); setTimeout(drawPanel, 80); }
+      } else {
+        var e0 = edge(0);
+        // מברגה
+        if (c.drill && screwSprites.length) {
+          var tip = c.drill.userData.tip.getWorldPosition(tmpV), best = null, bd = 0.07;
+          screwSprites.forEach(function (sp) { var w = sp.getWorldPosition(new T.Vector3()); var d = w.distanceTo(tip); if (d < bd) { bd = d; best = sp; } });
+          screwSprites.forEach(function (sp) { sp.scale.setScalar((sp === best ? 0.06 : 0.035) / (drone.userData.benchScale || 1)); });
+          if (best && best !== XR.screwHot) { XR.screwHot = best; pulse(gp, 0.25, 25); }
+          if (!best) XR.screwHot = null;
+          if (e0 && best && onScrewPick) onScrewPick(best.userData.group);
+        }
+        if (c.drill) { c.drill.userData.chuck.rotation.z += trig * dt * 60; c.drill.userData.bit.rotation.z += trig * dt * 60; if (trig > 0.2) pulse(gp, trig * 0.3, 30); }
+      }
+      // לתפוס ולסובב את הרחפן
+      if (!c.drill && drone) {
+        var gp2 = c.grip.getWorldPosition(new T.Vector3()), dp = drone.getWorldPosition(new T.Vector3());
+        if (sq > 0.6 && !XR.grab && gp2.distanceTo(dp) < 0.35) { XR.grab = { c: c, q0: c.grip.getWorldQuaternion(new T.Quaternion()).invert(), r0: drone.quaternion.clone() }; pulse(gp, 0.6, 60); }
+        if (XR.grab && XR.grab.c === c) {
+          if (sq < 0.3) XR.grab = null;
+          else { var qn = c.grip.getWorldQuaternion(new T.Quaternion()).multiply(XR.grab.q0); drone.quaternion.copy(qn.multiply(XR.grab.r0)); }
+        }
+      }
+      var sx = ax.length > 2 ? ax[2] : ax[0] || 0;
+      if (drone && Math.abs(sx) > 0.2 && !XR.grab) drone.rotation.y -= sx * dt * 2;
+      if (edge(4)) XR.panel.visible = !XR.panel.visible;
+      if (edge(5)) XR.guide.visible = !XR.guide.visible;
+    });
+    if (!panelHit && XR.hover) { XR.hover = null; drawPanel(); }
+    // ידיים במעקב (בלי בקרים)
+    XR.ctrls.forEach(function (c) {
+      if (!c.tracked || !c.handJ.joints) return;
+      if (!c.jm) { c.jm = {}; }
+      Object.keys(c.handJ.joints).forEach(function (k) {
+        var j = c.handJ.joints[k]; if (!j) return;
+        if (!c.jm[k]) { c.jm[k] = new T.Mesh(new T.SphereGeometry(1, 12, 10), skinM || (skinM = new T.MeshPhysicalMaterial({ color: 0xd9a07f, roughness: 0.55 }))); j.add(c.jm[k]); }
+        var r = j.jointRadius || 0.008; c.jm[k].scale.setScalar(r * 1.15); c.jm[k].visible = j.visible;
+      });
+    });
+  }
+
+  return {
+    init: init, vrPulse: function (v, ms) { vrPulse(v, ms); },
+    handDrill: function () { var g = new T.Group(), h = makeHand(false); curlHand(h, 0.5, 1, true); g.add(h); var d = makeDrill(); g.add(d); g.userData.drill = d; scene.add(g); return g; }, setDrone: setDrone, frameBench: frameBench, focusPoint: focusPoint, showProbes: showProbes,
+    setMeter: setMeter, startFlight: startFlight, endFlight: endFlight, smokeAt: smokeAt, sparkAt: sparkAt,
+    motorWorld: motorWorld, tweenCam: tweenCam,
+    setSpin: function (arr) { spinTarget = arr.slice(); }, setTwitch: function (arr) { twitch = arr.slice(); },
+    setDirs: function (arr) { spinDir = arr.slice(); }, onPick: function (f) { onPick = f; },
+    benchCenter: function () { return new T.Vector3(0, 0.95, -0.75); },
+    resize: function () { resize(); }, tighten: tighten, showScrewSpots: showScrewSpots, focusScrew: focusScrew,
+    onScrewPick: function (f) { onScrewPick = f; }, onScrewTick: function (f) { onScrewTick = f; }, getDrone: function () { return drone; }, camera: function () { return camera; }, controls: function () { return controls; },
+    setManual: function (v) { manual = v; }, setCamFree: function (v) { camFree = v; }, cancelCam: function () { camAnim = null; }, scene: function () { return scene; }, step: function (dt) { tick(dt); }, renderer: function () { return renderer; },
+    rotateDrone: function (a) { if (drone) drone.rotation.y = a; }, mode: function () { return mode; }
+  };
+})();
+
+</script>
+<script>
+// ===== לוגיקת המשחק והממשק =====
+(function () {
+  var $ = function (s) { return document.querySelector(s); };
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var fmt = function (n) { return Math.round(n).toLocaleString('he-IL'); };
+
+  // ---------- מצב ----------
+  var S;
+  function fresh() {
+    return { v: 1, money: 2500, rep: 0, inv: {}, jobIdx: 0, tickets: [], tid: 1, build: {}, active: null, hintsUsed: {}, standDone: false, intro: false, done: 0, fast: {} };
+  }
+  function save() { try { localStorage.setItem('drone-shop-v1', JSON.stringify(S)); } catch (e) { } }
+  function load(d) {
+    S = (d && d.v) ? d : null;
+    if (!S) { try { var j = localStorage.getItem('drone-shop-v1'); if (j) S = JSON.parse(j); } catch (e) { } }
+    if (!S || !S.v) S = fresh();
+    if (!S.fast) S.fast = {};
+    while (S.tickets.length < 2) S.tickets.push(newTicket());
+  }
+
+  // ---------- צליל ----------
+  var AC = null, motorOsc, motorGain, motorFilt, noiseSrc;
+  function audio() {
+    if (AC) return AC;
+    try {
+      AC = new (window.AudioContext || window.webkitAudioContext)();
+      motorOsc = AC.createOscillator(); motorOsc.type = 'sawtooth'; motorOsc.frequency.value = 120;
+      var o2 = AC.createOscillator(); o2.type = 'square'; o2.frequency.value = 241;
+      motorFilt = AC.createBiquadFilter(); motorFilt.type = 'lowpass'; motorFilt.frequency.value = 900;
+      motorGain = AC.createGain(); motorGain.gain.value = 0;
+      var g2 = AC.createGain(); g2.gain.value = 0.25;
+      motorOsc.connect(motorFilt); o2.connect(g2); g2.connect(motorFilt); motorFilt.connect(motorGain); motorGain.connect(AC.destination);
+      motorOsc.start(); o2.start(); motorOsc.o2 = o2;
+    } catch (e) { AC = null; }
+    return AC;
+  }
+  function tone(f, d, type, vol, when) {
+    if (!audio()) return; var t = AC.currentTime + (when || 0);
+    var o = AC.createOscillator(), g = AC.createGain(); o.type = type || 'sine'; o.frequency.value = f;
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol || 0.12, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + d + 0.05);
+  }
+  function noiseBurst(d, vol, freq) {
+    if (!audio()) return; var len = AC.sampleRate * d, buf = AC.createBuffer(1, len, AC.sampleRate), ch = buf.getChannelData(0);
+    for (var i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2);
+    var s = AC.createBufferSource(); s.buffer = buf; var f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq || 1200;
+    var g = AC.createGain(); g.gain.value = vol || 0.4; s.connect(f); f.connect(g); g.connect(AC.destination); s.start();
+  }
+  var SFX = {
+    click: function () { tone(1800, 0.04, 'square', 0.03); },
+    buy: function () { tone(1320, 0.12, 'sine', 0.1); tone(1980, 0.22, 'sine', 0.1, 0.08); },
+    cash: function () { tone(988, 0.12, 'triangle', 0.14); tone(1319, 0.3, 'triangle', 0.14, 0.1); tone(1976, 0.5, 'sine', 0.08, 0.2); },
+    beep: function () { tone(2730, 0.35, 'sine', 0.08); },
+    bad: function () { tone(220, 0.25, 'sawtooth', 0.08); tone(160, 0.35, 'sawtooth', 0.08, 0.15); },
+    burn: function () { noiseBurst(1.2, 0.5, 900); tone(90, 0.6, 'sawtooth', 0.12); },
+    crash: function () { noiseBurst(0.6, 0.8, 400); },
+    arm: function () { [0, 0.12, 0.24].forEach(function (w, i) { tone(1500 + i * 300, 0.1, 'square', 0.04, w); }); }
+  };
+  function motorSound(level) {
+    if (!AC || !motorGain) return; var t = AC.currentTime;
+    motorGain.gain.setTargetAtTime(Math.min(0.09, level * 0.11), t, 0.12);
+    motorOsc.frequency.setTargetAtTime(90 + level * 520, t, 0.15); motorOsc.o2.frequency.setTargetAtTime(181 + level * 1040, t, 0.15);
+    motorFilt.frequency.setTargetAtTime(500 + level * 2600, t, 0.15);
+  }
+  document.addEventListener('pointerdown', function () { audio(); if (AC && AC.state === 'suspended') AC.resume(); }, { once: false });
+
+  // ---------- עזרים לממשק ----------
+  function toast(t, kind) {
+    var el = $('#toast'); el.textContent = t; el.className = 'show ' + (kind || '');
+    clearTimeout(toast.h); toast.h = setTimeout(function () { el.className = ''; }, 3200);
+  }
+  function hud() {
+    $('#money').textContent = fmt(S.money) + ' ₪';
+    $('#rep').textContent = S.rep;
+    save();
+  }
+  function show(id) {
+    ['board', 'build', 'repair'].forEach(function (p) { $('#' + p).hidden = p !== id; });
+    $('#sheet').dataset.view = id; setTimeout(W3.resize, 30);
+    S.view = id;
+  }
+  function modal(html, buttons) {
+    var m = $('#modal'); $('#modalBody').innerHTML = html;
+    var b = $('#modalBtns'); b.innerHTML = '';
+    (buttons || [{ t: 'סגירה' }]).forEach(function (x) {
+      var bt = document.createElement('button'); bt.textContent = x.t; if (x.primary) bt.className = 'primary';
+      bt.onclick = function () { m.hidden = true; x.f && x.f(); }; b.appendChild(bt);
+    });
+    m.hidden = false;
+  }
+  function chip(t, cls) { return '<span class="chip ' + (cls || '') + '">' + esc(t) + '</span>'; }
+  function specChips(p) {
+    var c = [];
+    if (p.cat === 'frame') c.push(p.maxProp + '" מדחף', 'תושבת ' + p.mount + ' מ"מ', 'עד ' + fmt(p.maxAUW) + ' ג\'');
+    if (p.cat === 'motor') c.push(p.kv + 'KV', p.cMin === p.cMax ? p.cMin + 'S' : p.cMin + '-' + p.cMax + 'S', 'עד ' + p.imax + 'A', 'תושבת ' + p.mount);
+    if (p.cat === 'prop') c.push(p.D + '"', 'שיפוע ' + p.pitch, p.blades + ' להבים', p.mat, 'עד ' + fmt(p.maxRPM) + ' סל"ד');
+    if (p.cat === 'batt') c.push(p.cells + 'S (' + (p.cells * 3.7).toFixed(1) + 'V)', p.mah + 'mAh', p.C + 'C', Math.round(p.wh) + 'Wh');
+    if (p.cat === 'esc') c.push(p.label + 'A', p.cMin + '-' + p.cMax + 'S');
+    if (p.cat === 'fc') c.push(p.cMin + '-' + p.cMax + 'S', p.nav ? 'ניווט GPS' : 'בלי ניווט');
+    if (p.cat === 'gps') c.push(p.compass ? 'עם מצפן' : 'בלי מצפן');
+    c.push(fmt(partWeight(p)) + ' ג\'' + (p.cat === 'motor' ? ' (4)' : ''));
+    return c.map(function (x) { return chip(x); }).join('');
+  }
+
+  // ---------- לוח ההזמנות ----------
+  var TPL = [
+    { name: 'רחפן פריסטייל 5"', who: 'רון', fee: 420, ids: ['FR-5H', 'M2306-17', 'P51x51', 'E45', 'FC-F7', 'B6S1300'] },
+    { name: 'רחפן טווח ארוך 7"', who: 'שירה', fee: 520, ids: ['FR-7', 'M2806-13', 'P7x35', 'E45', 'FC-NAV', 'L6S4000', 'G-M10'] },
+    { name: 'רחפן נשיאה 10"', who: 'אבי', fee: 680, ids: ['FR-10', 'M3115-9', 'P10x5C', 'E50x4', 'FC-NAV', 'B6S4500', 'G-M10'] },
+    { name: 'רחפן מרוץ 5"', who: 'ליאור', fee: 380, ids: ['FR-5L', 'M2207-25', 'P5x43', 'E45', 'FC-F4', 'B4S1500'] }
+  ];
+  function newTicket() {
+    var used = S ? S.tickets.map(function (x) { return x.fault; }) : [], pool = FAULTS.filter(function (x) { return used.indexOf(x.id) < 0; });
+    var t = TPL[Math.floor(Math.random() * TPL.length)], f = pool[Math.floor(Math.random() * pool.length)];
+    return { id: S ? S.tid++ : 1, tpl: TPL.indexOf(t), fault: f.id, motor: Math.floor(Math.random() * 4), tries: 0 };
+  }
+  function renderBoard() {
+    show('board'); W3.showScrewSpots(null);
+    W3.setDrone(benchDisplay(), {});
+    var h = '<h2>לוח ההזמנות</h2>';
+    var j = JOBS[S.jobIdx];
+    if (j) {
+      h += '<article class="card job"><div class="who">' + esc(j.who) + '</div><div class="task">' + esc(j.task) + '</div>' +
+        '<div class="chips">' + chip('מטען ' + fmt(j.payload) + ' ג\'') + chip('יחס דחף ' + j.minTWR + '+') + chip('טיסה ' + j.minTime + '+ דק\'') + (j.gps ? chip('החזקת מיקום', 'acc') : '') + '</div>' +
+        '<div class="row"><span class="pay">' + fmt(j.pay) + ' ₪</span><button class="primary" id="takeJob">לקחת</button></div></article>';
+    } else h += '<article class="card"><div class="task">כל הזמנות הבנייה הושלמו. אתה בעל סדנה מקצועי.</div></article>';
+    h += '<h3>תיקונים</h3>';
+    S.tickets.forEach(function (t) {
+      var tp = TPL[t.tpl], f = FAULTS.filter(function (x) { return x.id === t.fault; })[0];
+      h += '<article class="card fix"><div class="who">' + esc(tp.who) + ' · ' + esc(tp.name) + '</div><div class="task">"' + esc(f.story) + '"</div>' +
+        '<div class="row"><span class="pay">' + fmt(tp.fee) + ' ₪</span><button data-t="' + t.id + '">לתקן</button></div></article>';
+    });
+    $('#board').innerHTML = h;
+    if (j) $('#takeJob').onclick = function () { SFX.click(); startJob(); };
+    [].forEach.call(document.querySelectorAll('#board [data-t]'), function (b) { b.onclick = function () { SFX.click(); startRepair(+b.dataset.t); }; });
+    hud();
+  }
+  function benchDisplay() { // רחפן לדוגמה על השולחן בזמן לוח ההזמנות
+    var t = TPL[0], sp = {}; t.ids.forEach(function (id) { var p = byId(id); sp[p.cat] = p; }); sp.look = 'race'; return sp;
+  }
+
+  // ---------- הזמנת בנייה ----------
+  var curJob = null;
+  function startJob() {
+    curJob = JOBS[S.jobIdx]; S.active = { type: 'job', id: curJob.id };
+    S.standDone = false;
+    renderBuild(); W3.frameBench();
+  }
+  var RESET = { frame: null, motor: ['m1', 'm2', 'm3', 'm4', 'p1', 'p2', 'p3', 'p4'], prop: ['p1', 'p2', 'p3', 'p4'], esc: ['stack'], fc: ['stack'], batt: ['batt'], gps: ['gps'] };
+  function needGroups(b) {
+    var n = [];
+    if (b.frame) n.push('frame');
+    if (b.motor) n.push('m1', 'm2', 'm3', 'm4');
+    if (b.prop && b.motor) n.push('p1', 'p2', 'p3', 'p4');
+    if (b.esc || b.fc) n.push('stack');
+    if (b.batt) n.push('batt');
+    if (b.gps) n.push('gps');
+    return n;
+  }
+  function looseGroups() { var b = buildSpec(); return needGroups(b).filter(function (k) { return !S.fast[k]; }); }
+  var GROUP_NAMES = { frame: 'ברגי השלד', m1: 'מנוע 1', m2: 'מנוע 2', m3: 'מנוע 3', m4: 'מנוע 4', p1: 'אום מדחף 1', p2: 'אום מדחף 2', p3: 'אום מדחף 3', p4: 'אום מדחף 4', stack: 'ערימת האלקטרוניקה', batt: 'רצועת הסוללה', gps: 'תושבת GPS' };
+  var drilling = false;
+  function screwIt(group) {
+    if (drilling || S.fast[group]) return;
+    drilling = true; W3.focusScrew(group);
+    W3.tighten(group, function () {
+      S.fast[group] = true; drilling = false; tone(2200, 0.05, 'square', 0.05);
+      var left = looseGroups().length;
+      if (!left) toast('כל הברגים מהודקים');
+      W3.vrPulse && W3.vrPulse(0.8, 60);
+      renderBuild(true);
+    });
+  }
+  function buildSpec() {
+    var b = {}; CAT_ORDER.forEach(function (k) { if (S.build[k]) b[k] = byId(S.build[k]); });
+    return b;
+  }
+  function invCount(id) { return S.inv[id] || 0; }
+  function inUse(id) { var n = 0; CAT_ORDER.forEach(function (k) { if (S.build[k] === id) n++; }); return n; }
+  function renderBuild() {
+    show('build');
+    var j = curJob, b = buildSpec(), spec = Object.assign({}, b); spec.look = j.look; spec.fast = S.fast;
+    W3.setDrone(spec, { keepCam: true });
+    var loose = looseGroups(), need = needGroups(b);
+    W3.showScrewSpots(loose); W3.onScrewPick(function (gname) { screwIt(gname); });
+    var auw = (j.payload || 0), cost = 0;
+    CAT_ORDER.forEach(function (k) { if (b[k]) { auw += partWeight(b[k]); cost += partCost(b[k]); } });
+    var h = '<div class="jobhead"><div><div class="who">' + esc(j.who) + '</div><div class="task">' + esc(j.task) + '</div></div><button class="ghost" id="backBoard">ללוח</button></div>' +
+      '<div class="chips">' + chip(j.payloadName + ' ' + fmt(j.payload) + ' ג\'') + chip('יחס דחף ' + j.minTWR + '+') + chip('טיסה ' + j.minTime + '+ דק\'') + (j.gps ? chip('החזקת מיקום', 'acc') : '') + '</div>';
+    h += '<div class="slots">';
+    CAT_ORDER.forEach(function (k) {
+      var p = b[k];
+      h += '<button class="slot' + (p ? ' full' : '') + '" data-cat="' + k + '"><span class="sl">' + CAT_NAMES[k] + (k === 'gps' ? ' (רשות)' : '') + '</span><span class="sv">' + (p ? esc(p.name) : 'לבחור') + '</span></button>';
+    });
+    h += '</div>';
+    h += '<div class="meters"><div><b>' + fmt(auw) + '</b><span>גרם, משקל כולל</span></div><div><b>' + fmt(cost) + '</b><span>₪ עלות חלקים</span></div><div><b>' + fmt(j.pay) + '</b><span>₪ תשלום</span></div></div>';
+    if (need.length) h += '<div class="screws"><span>' + (need.length - loose.length) + ' מתוך ' + need.length + ' חיבורים מהודקים</span>' + (loose.length ? '<button id="drill">להבריג: ' + GROUP_NAMES[loose[0]] + '</button>' : '<b class="ok">מוכן לטיסה</b>') + '</div>';
+    h += '<div class="actions"><button id="stand">מעמד דחף · 20 ₪</button><button class="primary" id="fly">לטיסת ניסיון</button><button class="ghost" id="hint">עזרה</button></div>';
+    $('#build').innerHTML = h;
+    $('#backBoard').onclick = function () { SFX.click(); S.active = null; renderBoard(); };
+    [].forEach.call(document.querySelectorAll('#build .slot'), function (el) { el.onclick = function () { SFX.click(); openShop(el.dataset.cat); }; });
+    $('#stand').onclick = function () { SFX.click(); thrustStand(); };
+    if ($('#drill')) $('#drill').onclick = function () { screwIt(loose[0]); };
+    $('#fly').onclick = function () { SFX.click(); testFlight(); };
+    $('#hint').onclick = function () { SFX.click(); buildHint(); };
+    hud();
+  }
+
+  // ---------- חנות ----------
+  var shopCat = 'frame', shopSort = 'price';
+  function openShop(cat) {
+    shopCat = cat || shopCat; $('#shop').hidden = false; renderShop();
+  }
+  function renderShop() {
+    var tabs = CAT_ORDER.map(function (k) { return '<button class="tab' + (k === shopCat ? ' on' : '') + '" data-k="' + k + '">' + CAT_NAMES[k] + '</button>'; }).join('');
+    var items = CATALOG.filter(function (p) { return p.cat === shopCat; });
+    var key = { price: function (p) { return partCost(p); }, w: function (p) { return partWeight(p); }, big: function (p) { return -(p.maxProp || p.kv || p.D || p.wh || p.amps || p.price); } }[shopSort];
+    items.sort(function (a, b) { var ia = invCount(a.id) > 0 ? 0 : 1, ib = invCount(b.id) > 0 ? 0 : 1; return ia - ib || key(a) - key(b); });
+    var cur = S.build[shopCat];
+    var h = '<div class="shophead"><h2>חנות רכיבים</h2><button class="ghost" id="closeShop">סגירה</button></div><div class="tabs">' + tabs + '</div>' +
+      '<div class="sortrow"><label for="sortSel">מיון</label><select id="sortSel"><option value="price">מחיר</option><option value="w">משקל</option><option value="big">גודל/הספק</option></select>' +
+      (cur ? '<button class="ghost" id="unmount">להסיר מהרחפן</button>' : '') + '</div><div class="items">';
+    items.forEach(function (p) {
+      var have = invCount(p.id), on = cur === p.id;
+      h += '<article class="item' + (on ? ' on' : '') + '"><div class="ititle">' + esc(p.name) + (have ? ' <span class="have">במחסן ×' + have + '</span>' : '') + '</div>' +
+        '<div class="chips">' + specChips(p) + '</div>' + (p.note ? '<div class="note">' + esc(p.note) + '</div>' : '') +
+        '<div class="row"><span class="pay">' + fmt(partCost(p)) + ' ₪' + (p.cat === 'motor' ? '<small> (4 מנועים)</small>' : p.cat === 'prop' ? '<small> (סט)</small>' : '') + '</span>' +
+        (on ? '<span class="mounted">מותקן</span>' : have > inUse(p.id) ? '<button data-mount="' + p.id + '">להתקין</button>' : '<button class="primary" data-buy="' + p.id + '">לקנות ולהתקין</button>') + '</div></article>';
+    });
+    h += '</div>';
+    $('#shop').innerHTML = h;
+    $('#sortSel').value = shopSort;
+    $('#sortSel').onchange = function (e) { shopSort = e.target.value; renderShop(); };
+    $('#closeShop').onclick = function () { SFX.click(); $('#shop').hidden = true; };
+    if ($('#unmount')) $('#unmount').onclick = function () { (RESET[shopCat] || Object.keys(S.fast)).forEach(function (k) { delete S.fast[k]; }); delete S.build[shopCat]; SFX.click(); renderShop(); refresh(); };
+    [].forEach.call(document.querySelectorAll('#shop .tab'), function (b) { b.onclick = function () { shopCat = b.dataset.k; SFX.click(); renderShop(); }; });
+    [].forEach.call(document.querySelectorAll('#shop [data-buy]'), function (b) { b.onclick = function () { buy(b.dataset.buy, true); }; });
+    [].forEach.call(document.querySelectorAll('#shop [data-mount]'), function (b) { b.onclick = function () { mount(b.dataset.mount); }; });
+  }
+  function buy(id, andMount) {
+    var p = byId(id), c = partCost(p);
+    if (S.money < c) { SFX.bad(); toast('אין מספיק כסף. חסרים ' + fmt(c - S.money) + ' ₪', 'bad'); return false; }
+    S.money -= c; S.inv[id] = invCount(id) + 1; SFX.buy();
+    if (andMount) mount(id); else hud();
+    return true;
+  }
+  function mount(id) {
+    var p = byId(id); S.build[p.cat] = id; SFX.click();
+    (RESET[p.cat] || Object.keys(S.fast)).forEach(function (k) { delete S.fast[k]; });
+    toast(CAT_NAMES[p.cat] + ': ' + p.name);
+    renderShop(); refresh();
+  }
+  function refresh() { if (S.active && S.active.type === 'job') renderBuild(); hud(); }
+  function destroyPart(cat) {
+    var id = S.build[cat]; if (!id) return;
+    S.inv[id] = Math.max(0, invCount(id) - 1); delete S.build[cat];
+    (RESET[cat] || Object.keys(S.fast)).forEach(function (k) { delete S.fast[k]; });
+  }
+
+  // ---------- מעמד דחף ----------
+  function thrustStand() {
+    var b = buildSpec();
+    var need = ['motor', 'prop', 'esc', 'batt'].filter(function (k) { return !b[k]; });
+    if (need.length) { toast('למעמד צריך: ' + need.map(function (k) { return CAT_NAMES[k]; }).join(', '), 'bad'); SFX.bad(); return; }
+    if (S.money < 20) { toast('אין מספיק כסף', 'bad'); return; }
+    S.money -= 20;
+    // ניתוח עם שלד ובקר טיסה "מדומים" כדי לבדוק רק את מערכת ההנעה
+    var fake = Object.assign({}, b, { frame: b.frame || { w: 0, maxProp: 99, mount: b.motor.mount, maxAUW: 1e9 }, fc: b.fc || { w: 0, cMin: 1, cMax: 99, nav: false } });
+    var a = PHYS.analyze(fake, 0);
+    var plug = a.issues.filter(function (i) { return i.plug && i.part === 'esc'; })[0];
+    var escBurn = a.issues.filter(function (i) { return i.k === 'burn' && i.part === 'esc'; })[0];
+    var propBrk = a.issues.filter(function (i) { return i.k === 'prop'; })[0];
+    var hot = a.issues.filter(function (i) { return i.k === 'heat'; })[0];
+    var bat = a.issues.filter(function (i) { return i.k === 'batt'; })[0];
+    W3.setSpin([0.9, 0, 0, 0]); motorSound(0.9);
+    setTimeout(function () {
+      W3.setSpin([0, 0, 0, 0]); motorSound(0);
+      if (plug || escBurn) {
+        SFX.burn(); W3.smokeAt(W3.motorWorld(0).lerp(W3.benchCenter(), 0.8), 26, true); W3.sparkAt(W3.benchCenter(), 18);
+        destroyPart('esc');
+        modal('<h2>בקר המהירות נשרף</h2><p>' + esc((plug || escBurn).t) + '</p>', [{ t: 'הבנתי', f: refresh }]); return;
+      }
+      if (propBrk) {
+        SFX.crash(); W3.sparkAt(W3.motorWorld(0), 20); destroyPart('prop');
+        modal('<h2>המדחף התפרק</h2><p>' + esc(propBrk.t) + '</p>', [{ t: 'הבנתי', f: refresh }]); return;
+      }
+      var half = 0.5;
+      var r = '<h2>מעמד דחף · מנוע אחד</h2><div class="readout">' +
+        '<div><b>' + fmt(a.thrustG) + '</b><span>גרם דחף בגז מלא</span></div>' +
+        '<div><b>' + a.fullI.toFixed(1) + '</b><span>אמפר בגז מלא</span></div>' +
+        '<div><b>' + fmt(a.fullRPM) + '</b><span>סל"ד</span></div>' +
+        '<div><b>' + a.vSag.toFixed(1) + '</b><span>וולט תחת עומס</span></div></div>' +
+        '<p class="small">מנוע ' + esc(b.motor.name) + ' · מדחף ' + esc(b.prop.name) + ' · ' + b.batt.cells + 'S</p>';
+      if (hot) r += '<p class="warn">המנוע הגיע ל-120°C תוך כמה שניות. ' + esc(hot.t) + '</p>';
+      if (bat) r += '<p class="warn">' + esc(bat.t) + '</p>';
+      S.standDone = true;
+      modal(r, [{ t: 'סגירה', primary: true, f: refresh }]);
+    }, 1600);
+    hud();
+  }
+
+  // ---------- טיסת ניסיון ----------
+  function testFlight() {
+    var j = curJob, b = buildSpec();
+    var miss = ['frame', 'motor', 'prop', 'esc', 'fc', 'batt'].filter(function (k) { return !b[k]; });
+    if (miss.length) { SFX.bad(); toast('חסר: ' + miss.map(function (k) { return CAT_NAMES[k]; }).join(', '), 'bad'); return; }
+    var lg = looseGroups();
+    if (lg.length) { SFX.bad(); modal('<h2>יש חיבורים רופפים</h2><p>לפני טיסה מהדקים הכל: ' + lg.map(function (k) { return GROUP_NAMES[k]; }).join(', ') + '.</p><p class="small">בורג רופף במנוע גורם לרעידות, ומדחף בלי אום עף באוויר.</p>', [{ t: 'להבריג עכשיו', primary: true, f: function () { screwIt(lg[0]); } }, { t: 'סגירה' }]); return; }
+    var a = PHYS.analyze(b, j.payload);
+    var first = function (f) { return a.issues.filter(f)[0]; };
+    var fit = first(function (i) { return i.k === 'fit'; });
+    if (fit) { SFX.bad(); modal('<h2>אי אפשר להרכיב</h2><p>' + esc(fit.t) + '</p>', [{ t: 'הבנתי' }]); return; }
+    var plug = first(function (i) { return i.plug; });
+    if (plug) {
+      SFX.burn(); W3.smokeAt(W3.benchCenter(), 30, true); W3.sparkAt(W3.benchCenter(), 24); destroyPart(plug.part);
+      modal('<h2>עשן בחיבור הסוללה</h2><p>' + esc(plug.t) + '</p><p class="small">החלק נשרף והוסר מהמחסן.</p>', [{ t: 'הבנתי', f: refresh }]); return;
+    }
+    var volt = first(function (i) { return i.k === 'volt'; });
+    if (volt) { SFX.bad(); modal('<h2>הרחפן לא מתחמש</h2><p>' + esc(volt.t) + '</p>', [{ t: 'הבנתי' }]); return; }
+    var lift = first(function (i) { return i.k === 'lift'; });
+    var burn = first(function (i) { return i.k === 'heat' || (i.k === 'burn' && i.part === 'esc'); });
+    var brk = first(function (i) { return i.k === 'prop' || i.k === 'batt' || i.k === 'frame'; });
+    var plan = { twr: a.twr, hoverThrottle: a.hoverThrottle, result: 'ok' };
+    if (lift) plan.result = 'nolift';
+    else if (burn) { plan.result = 'burn'; plan.burnMotor = 2; }
+    else if (brk) { plan.result = 'burn'; plan.burnMotor = 1; }
+    else if (a.twr < 1.5) plan.result = 'wobble';
+    var issue = lift || burn || brk;
+    flying(true);
+    var tele = setInterval(function () { telemetry(a, plan); }, 120);
+    W3.startFlight(plan, function (ev) {
+      if (ev === 'arm') { SFX.arm(); motorSound(0.3); }
+      if (ev === 'airborne' || ev === 'nolift') motorSound(plan.result === 'nolift' ? 1 : 0.35 + a.hoverThrottle * 0.5);
+      if (ev === 'burn') { SFX.burn(); motorSound(0.2); }
+      if (ev === 'crash') { SFX.crash(); motorSound(0); }
+      if (ev === 'landed') motorSound(0);
+      if (ev === 'end') {
+        clearInterval(tele); motorSound(0);
+        setTimeout(function () {
+          W3.endFlight(); flying(false);
+          if (issue) {
+            if (issue.part && issue.k !== 'lift' && issue.k !== 'frame') destroyPart(issue.part);
+            if (issue.k === 'frame') destroyPart('frame');
+            var lost = issue.k === 'lift' ? '' : '<p class="small">' + CAT_NAMES[issue.part || 'frame'] + ' נהרס והוסר מהמחסן.</p>';
+            modal('<h2>' + (lift ? 'הרחפן לא המריא' : 'הטיסה נכשלה') + '</h2><p>' + esc(issue.t) + '</p>' + lost, [{ t: 'לתקן את הבנייה', primary: true, f: refresh }]);
+            return;
+          }
+          report(a);
+        }, 400);
+      }
+    });
+  }
+  function telemetry(a, plan) {
+    var el = $('#tele'), k = Math.random() * 0.06;
+    var I = a.hoverI * 4 * (1 + k), V = a.vSag + (a.vNom - a.vSag) * 0.6;
+    el.innerHTML = '<div><b>' + V.toFixed(1) + '</b>V</div><div><b>' + I.toFixed(1) + '</b>A</div><div><b>' + Math.round(a.hoverThrottle * 100) + '</b>% גז</div><div><b>' + fmt(a.auw) + '</b>ג\'</div>';
+  }
+  function flying(on) { $('#sheet').hidden = on; setTimeout(W3.resize, 0); $('#tele').hidden = !on; $('#hudbar').classList.toggle('dim', on); }
+  function report(a) {
+    var j = curJob, res = PHYS.judge(j, a), ok = res.every(function (x) { return x.ok; });
+    var h = '<h2>' + (ok ? esc(j.who.split(',')[0]) + ' מרוצה' : 'הלקוח לא מקבל את הרחפן') + '</h2><ul class="checks">' +
+      res.map(function (r) { return '<li class="' + (r.ok ? 'ok' : 'no') + '">' + esc(r.t) + '</li>'; }).join('') + '</ul>' +
+      '<div class="readout"><div><b>' + fmt(a.auw) + '</b><span>גרם</span></div><div><b>' + (a.hoverI * 4).toFixed(1) + '</b><span>A בריחוף</span></div><div><b>' + fmt(a.effGW * 1) + '</b><span>ג\' לוואט</span></div></div>';
+    a.warns.forEach(function (w) { h += '<p class="warn">' + esc(w.t) + '</p>'; });
+    if (ok) {
+      var cost = a.cost;
+      h += '<p class="profit">+' + fmt(j.pay) + ' ₪ · רווח ' + fmt(j.pay - cost) + ' ₪</p>';
+      SFX.cash();
+      modal(h, [{ t: 'למסור ולחזור ללוח', primary: true, f: function () { deliver(j); } }]);
+    } else { SFX.bad(); modal(h, [{ t: 'לשפר את הבנייה', primary: true, f: refresh }]); }
+  }
+  function deliver(j) {
+    CAT_ORDER.forEach(function (k) { if (S.build[k]) S.inv[S.build[k]] = Math.max(0, invCount(S.build[k]) - 1); });
+    S.build = {}; S.fast = {}; S.money += j.pay; S.rep++; S.jobIdx++; S.done++; S.active = null; renderBoard();
+  }
+
+  // ---------- עזרה בשלוש דרגות ----------
+  function buildHint() {
+    var j = curJob, key = 'J' + j.id, lvl = S.hintsUsed[key] || 0;
+    var H = [
+      'כמה גרם דחף צריך כל אחד מ-4 המנועים כדי להגיע ליחס ' + j.minTWR + '? ומה קובע כמה דקות הסוללה מחזיקה?',
+      'הסתכל על המשקל הכולל למטה. בדוק במעמד הדחף כמה גרם נותן מנוע אחד, ובאיזה זרם.' + (j.gps ? ' להחזקת מיקום צריך בקר ניווט ו-GPS עם מצפן.' : ''),
+      'דחף של מנוע ≥ משקל כולל × ' + j.minTWR + ' ÷ 4. זמן טיסה ≈ קיבולת (Ah) × 0.8 ÷ זרם בריחוף × 60. כל גרם בסוללה מוסיף זמן, אבל גם משקל.'
+    ];
+    var show = Math.min(lvl, 3), h = '<h2>שיחה עם מהנדס בכיר</h2>';
+    for (var i = 0; i < show; i++) h += '<p class="hint"><b>' + (i + 1) + '.</b> ' + esc(H[i]) + '</p>';
+    var btns = [{ t: 'סגירה' }];
+    if (lvl < 3) btns.unshift({ t: 'רמז ' + (lvl + 1) + ' · 50 ₪', primary: true, f: function () {
+      if (S.money < 50) { toast('אין מספיק כסף', 'bad'); return; }
+      S.money -= 50; S.hintsUsed[key] = lvl + 1; hud(); buildHint();
+    } });
+    if (!show) h += '<p class="small">כל רמז מכוון אותך, אבל לא בוחר חלקים בשבילך.</p>';
+    modal(h, btns);
+  }
+
+  // ---------- מעבדת תיקונים ----------
+  var R = null; // מצב התיקון הנוכחי
+  function startRepair(tid) {
+    var t = S.tickets.filter(function (x) { return x.id === tid; })[0]; if (!t) return;
+    var tp = TPL[t.tpl], f = FAULTS.filter(function (x) { return x.id === t.fault; })[0], sp = {};
+    tp.ids.forEach(function (id) { var p = byId(id); sp[p.cat] = p; });
+    R = { t: t, tp: tp, f: f, spec: sp, batt: false, props: true, armed: false, mode: 'V', red: null, black: null, fixed: false, actions: [], spent: 0, hint: 0,
+      cells: [], deadCell: Math.floor(Math.random() * sp.batt.cells) };
+    for (var i = 0; i < sp.batt.cells; i++) R.cells.push(4.12 + Math.random() * 0.06);
+    if (f.id === 'cell') R.cells[R.deadCell] = 2.9 + Math.random() * 0.15;
+    S.active = { type: 'repair', id: tid };
+    var dirs = [1, -1, 1, -1]; if (f.id === 'dir') dirs[t.motor] *= -1; W3.setDirs(dirs);
+    W3.setDrone(sp, { cracked: f.id === 'prop' ? t.motor : null, puffy: f.id === 'cell' });
+    W3.showProbes(['BATT', 'BAL', 'ESC', 'M1', 'M2', 'M3', 'M4']);
+    W3.onPick(function (n) { SFX.click(); R.group = n; renderRepair(); });
+    R.group = 'BATT';
+    renderRepair(); W3.setMeter('', '');
+  }
+  var GROUPS = { BATT: ['B+', 'B−'], BAL: null, ESC: ['ESC+', 'ESC−'], M1: ['M1A', 'M1B', 'M1C'], M2: ['M2A', 'M2B', 'M2C'], M3: ['M3A', 'M3B', 'M3C'], M4: ['M4A', 'M4B', 'M4C'] };
+  var GNAMES = { BATT: 'סוללה', BAL: 'מחבר איזון', ESC: 'כניסת הבקר', M1: 'מנוע 1', M2: 'מנוע 2', M3: 'מנוע 3', M4: 'מנוע 4' };
+  function balPoints() { var a = ['C0']; for (var i = 1; i <= R.spec.batt.cells; i++) a.push('C' + i); return a; }
+  function renderRepair() {
+    show('repair');
+    var f = R.f, tp = R.tp, g = R.group;
+    var pts = g === 'BAL' ? balPoints() : GROUPS[g];
+    var h = '<div class="jobhead"><div><div class="who">' + esc(tp.who) + ' · ' + esc(tp.name) + '</div><div class="task">"' + esc(f.story) + '"</div></div><button class="ghost" id="backBoard">ללוח</button></div>';
+    h += '<div class="toggles"><button class="tog' + (R.batt ? ' on' : '') + '" id="tBatt">סוללה ' + (R.batt ? 'מחוברת' : 'מנותקת') + '</button>' +
+      '<button class="tog' + (R.props ? ' on' : '') + '" id="tProps">מדחפים ' + (R.props ? 'מותקנים' : 'הוסרו') + '</button>' +
+      '<button class="tog' + (R.armed ? ' on' : '') + '" id="tArm">' + (R.armed ? 'לעצור מנועים' : 'להפעיל מנועים') + '</button>' +
+      '<button class="tog" id="tLook">בדיקה חזותית</button></div>';
+    h += '<div class="meter"><div class="modes">' + [['V', 'מתח ⎓'], ['O', 'התנגדות Ω'], ['C', 'רציפות']].map(function (m) { return '<button class="mode' + (R.mode === m[0] ? ' on' : '') + '" data-m="' + m[0] + '">' + m[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="groups">' + Object.keys(GNAMES).map(function (k) { return '<button class="grp' + (k === g ? ' on' : '') + '" data-g="' + k + '">' + GNAMES[k] + '</button>'; }).join('') + '</div>' +
+      '<div class="pts">' + pts.map(function (p) { return '<button class="pt' + (R.red === p ? ' red' : R.black === p ? ' blk' : '') + '" data-p="' + p + '">' + p + '</button>'; }).join('') + '</div>' +
+      '<div class="probes"><span class="pr r">אדום: ' + (R.red || '—') + '</span><span class="pr b">שחור: ' + (R.black || '—') + '</span><button class="ghost" id="clr">לנקות</button></div>' +
+      '<div class="reading" id="reading">' + (R.last || 'בחר נקודה לבדיקה אדומה ואז לשחורה') + '</div></div>';
+    h += '<div class="actions"><button id="aReplace">להחליף רכיב</button><button id="aSolder">הלחמה מחדש</button><button id="aSwap">החלפת חוטי מנוע</button>' +
+      '<button class="primary" id="aTest">לבדוק ולמסור</button><button class="ghost" id="aHint">עזרה</button></div>';
+    if (R.actions.length) h += '<p class="small">בוצע: ' + R.actions.map(esc).join(' · ') + '</p>';
+    $('#repair').innerHTML = h;
+    $('#backBoard').onclick = function () { SFX.click(); leaveRepair(); };
+    $('#tBatt').onclick = function () { R.batt = !R.batt; if (!R.batt) setArmed(false); SFX.click(); renderRepair(); };
+    $('#tProps').onclick = function () { R.props = !R.props; SFX.click(); var o = Object.assign({}, R.spec); o.props = R.props; var d = [1, -1, 1, -1]; if (R.f.id === 'dir') d[R.t.motor] *= -1; W3.setDirs(d); W3.setDrone(o, { keepCam: true, cracked: R.props && R.f.id === 'prop' ? R.t.motor : null, puffy: R.f.id === 'cell' }); W3.showProbes(['BATT', 'BAL', 'ESC', 'M1', 'M2', 'M3', 'M4']); renderRepair(); };
+    $('#tArm').onclick = function () { armTest(); };
+    $('#tLook').onclick = function () { SFX.click(); lookAround(); };
+    [].forEach.call(document.querySelectorAll('#repair .mode'), function (b) { b.onclick = function () { R.mode = b.dataset.m; SFX.click(); W3.setMeter('', ''); renderRepair(); }; });
+    [].forEach.call(document.querySelectorAll('#repair .grp'), function (b) { b.onclick = function () { R.group = b.dataset.g; SFX.click(); W3.focusPoint(b.dataset.g); renderRepair(); }; });
+    [].forEach.call(document.querySelectorAll('#repair .pt'), function (b) { b.onclick = function () { probe(b.dataset.p); }; });
+    $('#clr').onclick = function () { R.red = R.black = null; R.last = ''; W3.setMeter('', ''); renderRepair(); };
+    $('#aReplace').onclick = replaceMenu; $('#aSolder').onclick = solderMenu; $('#aSwap').onclick = swapMenu;
+    $('#aTest').onclick = repairTest; $('#aHint').onclick = repairHint;
+    hud();
+  }
+  function leaveRepair() { setArmed(false); W3.showProbes(null); W3.onPick(null); W3.setDirs([1, -1, 1, -1]); W3.setTwitch([0, 0, 0, 0]); S.active = null; R = null; renderBoard(); }
+  function lookAround() {
+    var d = W3.getDrone(); if (!d) return;
+    var k = 0, iv = setInterval(function () { W3.rotateDrone(k * Math.PI / 2); W3.frameBench(); k++; if (k > 4) { clearInterval(iv); } }, 900);
+  }
+  function setArmed(on) {
+    R && (R.armed = on);
+    if (!on) { W3.setSpin([0, 0, 0, 0]); W3.setTwitch([0, 0, 0, 0]); motorSound(0); clearInterval(setArmed.flick); return; }
+    var f = R.f, sp = [0.07, 0.07, 0.07, 0.07], tw = [0, 0, 0, 0];
+    if (!R.fixed) {
+      if (f.id === 'esc') sp[R.t.motor] = 0;
+      if (f.id === 'motor') { sp[R.t.motor] = 0; tw[R.t.motor] = 1; }
+    }
+    W3.setSpin(sp); W3.setTwitch(tw); motorSound(0.12); SFX.arm();
+    if (f.id === 'joint' && !R.fixed) setArmed.flick = setInterval(function () { var off = Math.random() < 0.4; W3.setSpin(off ? [0, 0, 0, 0] : sp); motorSound(off ? 0 : 0.12); }, 500);
+  }
+  function armTest() {
+    if (R.armed) { setArmed(false); SFX.click(); renderRepair(); return; }
+    if (!R.batt) { toast('צריך לחבר סוללה כדי להפעיל מנועים', 'bad'); SFX.bad(); return; }
+    if (R.props) { SFX.bad(); modal('<h2>עצור</h2><p>מפעילים מנועים על השולחן רק אחרי שמורידים את המדחפים. מדחף מסתובב חותך אצבעות.</p>', [{ t: 'הבנתי' }]); return; }
+    setArmed(true); renderRepair();
+  }
+  function potential(p) {
+    var sum = R.cells.reduce(function (a, b) { return a + b; }, 0), drone = R.batt;
+    if (p === 'B−' || p === 'C0') return 0;
+    if (p === 'B+') return drone ? sum : 0;
+    if (/^C\d/.test(p)) { var k = +p.slice(1), s = 0; for (var i = 0; i < k; i++) s += R.cells[i]; return s; }
+    if (!drone) return 0;
+    var vin = (R.f.id === 'joint' && !R.fixed) ? (Math.random() < 0.55 ? 0 : sum) : sum;
+    if (p === 'ESC+') return vin; if (p === 'ESC−') return 0;
+    var m = /^M(\d)([ABC])$/.exec(p);
+    if (m) {
+      var k2 = +m[1] - 1;
+      if (!R.armed || vin === 0) return 0;
+      if (R.f.id === 'esc' && !R.fixed && k2 === R.t.motor) return 0;
+      return vin / 2 + (Math.random() - 0.5) * 0.2;
+    }
+    return 0;
+  }
+  function resistance(a, b) {
+    var ma = /^M(\d)([ABC])$/.exec(a), mb = /^M(\d)([ABC])$/.exec(b);
+    if (ma && mb && ma[1] === mb[1] && ma[2] !== mb[2]) {
+      var k = +ma[1] - 1;
+      if (R.f.id === 'motor' && !R.fixed && k === R.t.motor && (ma[2] === 'A' || mb[2] === 'A')) return Infinity;
+      return R.spec.motor.R * 2 + 0.08 + Math.random() * 0.02;
+    }
+    var pair = [a, b].sort().join('|');
+    if (pair === ['B+', 'ESC+'].sort().join('|')) return (R.f.id === 'joint' && !R.fixed) ? Infinity : 0.06 + Math.random() * 0.02;
+    if (pair === ['B−', 'ESC−'].sort().join('|')) return 0.05 + Math.random() * 0.02;
+    return Infinity;
+  }
+  function probe(p) {
+    SFX.click();
+    if (!R.red || (R.red && R.black)) { R.red = p; R.black = null; R.last = ''; W3.setMeter('', ''); renderRepair(); return; }
+    if (p === R.red) return;
+    R.black = p;
+    var a = R.red, b = R.black, txt;
+    if (R.mode === 'V') {
+      var v = potential(a) - potential(b); W3.setMeter(v.toFixed(2), 'V'); txt = v.toFixed(2) + ' V';
+    } else {
+      // מודדים התנגדות רק כשאין מתח: תאי הסוללה תמיד חיים, ושאר הנקודות חיות כשהסוללה מחוברת
+      var liveHere = /^C\d/.test(a) || /^C\d/.test(b) || R.batt;
+      if (liveHere) {
+        SFX.bad(); W3.setMeter('Err', ''); S.money -= 60; R.spent += 60;
+        txt = 'הנתיך במולטימטר נשרף (60 ₪). מודדים התנגדות רק כשאין מתח במעגל.'; R.last = txt; renderRepair(); return;
+      }
+      var r = resistance(a, b);
+      if (r === Infinity) { W3.setMeter('OL', 'Ω'); txt = 'OL'; }
+      else { W3.setMeter(r.toFixed(2), 'Ω', R.mode === 'C' && r < 1); txt = r.toFixed(2) + ' Ω'; if (R.mode === 'C' && r < 1) SFX.beep(); }
+    }
+    R.last = a + ' ← → ' + b + ':  ' + txt;
+    renderRepair();
+  }
+  function pickModal(title, opts, cb) {
+    modal('<h2>' + esc(title) + '</h2><div class="pick">' + opts.map(function (o, i) { return '<button data-i="' + i + '">' + esc(o.t) + '</button>'; }).join('') + '</div>', [{ t: 'ביטול' }]);
+    [].forEach.call(document.querySelectorAll('#modalBody .pick button'), function (b) { b.onclick = function () { $('#modal').hidden = true; cb(opts[+b.dataset.i]); }; });
+  }
+  function replaceMenu() {
+    var sp = R.spec, opts = [
+      { t: 'בקר מהירות · ' + fmt(sp.esc.price) + ' ₪', cat: 'esc', price: sp.esc.price },
+      { t: 'מנוע 1 · ' + fmt(sp.motor.price) + ' ₪', cat: 'motor', k: 0, price: sp.motor.price },
+      { t: 'מנוע 2 · ' + fmt(sp.motor.price) + ' ₪', cat: 'motor', k: 1, price: sp.motor.price },
+      { t: 'מנוע 3 · ' + fmt(sp.motor.price) + ' ₪', cat: 'motor', k: 2, price: sp.motor.price },
+      { t: 'מנוע 4 · ' + fmt(sp.motor.price) + ' ₪', cat: 'motor', k: 3, price: sp.motor.price },
+      { t: 'סוללה · ' + fmt(sp.batt.price) + ' ₪', cat: 'batt', price: sp.batt.price },
+      { t: 'סט מדחפים · ' + fmt(sp.prop.price) + ' ₪', cat: 'prop', price: sp.prop.price }
+    ];
+    pickModal('איזה רכיב להחליף?', opts, function (o) {
+      if (S.money < o.price) { toast('אין מספיק כסף', 'bad'); return; }
+      S.money -= o.price; R.spent += o.price; SFX.buy();
+      R.actions.push('הוחלף ' + o.t.split(' · ')[0]);
+      var f = R.f;
+      if (f.fix.type === 'replace' && f.fix.cat === o.cat && (o.cat !== 'motor' || o.k === R.t.motor)) R.fixed = true;
+      if (o.cat === 'motor' && f.id === 'dir' && o.k === R.t.motor) { } // מנוע חדש באותו חיווט עדיין הפוך
+      if (o.cat === 'prop' && f.id === 'prop') { var s = Object.assign({}, R.spec); s.props = R.props; W3.setDrone(s, { keepCam: true }); W3.showProbes(['BATT', 'BAL', 'ESC', 'M1', 'M2', 'M3', 'M4']); }
+      if (o.cat === 'batt' && f.id === 'cell') { for (var i = 0; i < R.cells.length; i++) R.cells[i] = 4.15; var s2 = Object.assign({}, R.spec); s2.props = R.props; W3.setDrone(s2, { keepCam: true }); W3.showProbes(['BATT', 'BAL', 'ESC', 'M1', 'M2', 'M3', 'M4']); }
+      if (R.armed) setArmed(true);
+      renderRepair();
+    });
+  }
+  function solderMenu() {
+    pickModal('איפה להלחים מחדש?', [{ t: 'חיבור הסוללה לבקר', w: 'batt' }, { t: 'חוטי מנוע 1', w: 0 }, { t: 'חוטי מנוע 2', w: 1 }, { t: 'חוטי מנוע 3', w: 2 }, { t: 'חוטי מנוע 4', w: 3 }], function (o) {
+      SFX.click(); R.actions.push('הולחם ' + o.t);
+      if (R.f.id === 'joint' && o.w === 'batt') R.fixed = true;
+      toast('המלחם על 350°. ההלחמה מבריקה וחלקה.');
+      if (R.armed) { clearInterval(setArmed.flick); setArmed(true); }
+      renderRepair();
+    });
+  }
+  function swapMenu() {
+    pickModal('באיזה מנוע להחליף שני חוטים?', [0, 1, 2, 3].map(function (k) { return { t: 'מנוע ' + (k + 1), k: k }; }), function (o) {
+      SFX.click(); R.actions.push('הוחלפו חוטים במנוע ' + (o.k + 1));
+      var d = [1, -1, 1, -1]; if (R.f.id === 'dir' && !R.fixed) d[R.t.motor] *= -1;
+      d[o.k] *= -1;
+      if (R.f.id === 'dir' && o.k === R.t.motor) R.fixed = true;
+      else R.wrongDir = (R.wrongDir || 0) + 1;
+      W3.setDirs(d);
+      renderRepair();
+    });
+  }
+  function repairHint() {
+    var lvl = R.hint, h = '<h2>שיחה עם מהנדס בכיר</h2>';
+    for (var i = 0; i < lvl; i++) h += '<p class="hint"><b>' + (i + 1) + '.</b> ' + esc(R.f.hints[i]) + '</p>';
+    var b = [{ t: 'סגירה' }];
+    if (lvl < 3) b.unshift({ t: 'רמז ' + (lvl + 1) + ' · 40 ₪', primary: true, f: function () { if (S.money < 40) return; S.money -= 40; R.spent += 40; R.hint++; hud(); repairHint(); } });
+    modal(h, b);
+  }
+  function repairTest() {
+    setArmed(false);
+    var ok = R.fixed && !R.wrongDir;
+    if (!ok) {
+      R.t.tries++; SFX.bad();
+      var msg = R.wrongDir ? 'אחד המנועים מסתובב עכשיו לכיוון הלא נכון.' : 'הבעיה עדיין קיימת.';
+      modal('<h2>הלקוח בודק... ולא</h2><p>' + esc(msg) + '</p><p class="small">ניסיון ' + R.t.tries + ' מתוך 3.</p>', [{ t: R.t.tries >= 3 ? 'הלקוח לקח את הרחפן' : 'להמשיך לבדוק', primary: true, f: function () {
+        if (R.t.tries >= 3) { S.tickets = S.tickets.filter(function (x) { return x !== R.t; }); S.tickets.push(newTicket()); S.rep = Math.max(0, S.rep - 1); leaveRepair(); } else renderRepair();
+      } }]);
+      return;
+    }
+    var spec = Object.assign({}, R.spec), a = PHYS.analyze(spec, 0);
+    W3.setDirs([1, -1, 1, -1]); W3.setTwitch([0, 0, 0, 0]);
+    var o = Object.assign({}, R.spec); W3.setDrone(o, {});
+    flying(true);
+    var tele = setInterval(function () { telemetry(a, {}); }, 120);
+    W3.startFlight({ result: 'ok', twr: a.twr, hoverThrottle: a.hoverThrottle }, function (ev) {
+      if (ev === 'arm') { SFX.arm(); motorSound(0.3); }
+      if (ev === 'airborne') motorSound(0.5);
+      if (ev === 'landed') motorSound(0);
+      if (ev === 'end') {
+        clearInterval(tele);
+        setTimeout(function () {
+          W3.endFlight(); flying(false);
+          var fee = R.tp.fee; S.money += fee; S.rep++; SFX.cash();
+          S.tickets = S.tickets.filter(function (x) { return x !== R.t; }); S.tickets.push(newTicket());
+          modal('<h2>' + esc(R.tp.who) + ' מרוצה</h2><p class="profit">+' + fmt(fee) + ' ₪ · הוצאות ' + fmt(R.spent) + ' ₪</p>', [{ t: 'ללוח ההזמנות', primary: true, f: leaveRepair }]);
+        }, 400);
+      }
+    });
+  }
+
+  function drillSound(on) {
+    if (!audio()) return;
+    if (on) { var t = AC.currentTime, o = AC.createOscillator(), f = AC.createBiquadFilter(), gg = AC.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(140, t); o.frequency.linearRampToValueAtTime(260, t + 0.15); o.frequency.linearRampToValueAtTime(90, t + 0.34);
+      f.type = 'bandpass'; f.frequency.value = 900; gg.gain.setValueAtTime(0, t); gg.gain.linearRampToValueAtTime(0.08, t + 0.03); gg.gain.linearRampToValueAtTime(0, t + 0.36); o.connect(f); f.connect(gg); gg.connect(AC.destination); o.start(t); o.stop(t + 0.4); }
+  }
+  // ---------- התחלה ----------
+  function boot(data) {
+    load(data);
+    W3.init($('#stage'));
+    W3.onScrewTick(function (ev) { if (ev === 'start') { drillSound(true); W3.vrPulse && W3.vrPulse(0.5, 300); } });
+    $('#loading').hidden = true;
+    renderBoard();
+    if (!S.intro) {
+      S.intro = true;
+      modal('<h2>ברוך הבא לסדנה</h2><p>לקוחות מזמינים רחפנים ומביאים רחפנים תקולים. אתה בוחר רכיבים, בודק, מתקן ומטיס.</p><p class="small">יש לך ' + fmt(S.money) + ' ₪ להתחלה.</p>', [{ t: 'לפתוח את הסדנה', primary: true }]);
+    }
+    $('#resetBtn').onclick = function () { modal('<h2>להתחיל מחדש?</h2><p>הכסף, המחסן וההתקדמות יתאפסו.</p>', [{ t: 'ביטול' }, { t: 'להתחיל מחדש', f: function () { S = fresh(); while (S.tickets.length < 2) S.tickets.push(newTicket()); save(); renderBoard(); } }]); };
+    window.claude && window.claude.hot && window.claude.hot.snapshot && window.claude.hot.snapshot(function () { return JSON.parse(JSON.stringify(Object.assign({}, S, { active: null }))); });
+  }
+  window.__vrUnavailable = function () { if (navigator.xr) { var b = $('#vrBtn'); b.hidden = false; b.onclick = function () { modal('<h2>VR לא זמין בעמוד הזה</h2><p>הדפדפן לא מאפשר VR בתוך חלון ההצגה של Claude. צריך לפתוח את המשחק בכתובת נפרדת.</p>', [{ t: 'הבנתי' }]); }; } };
+  window.__vrError = function (e) { toast('לא הצלחתי להיכנס ל-VR: ' + (e && e.message || ''), 'bad'); };
+  window.GAME = {
+    state: function () { return S; }, startJob: function () { startJob(); }, openShop: openShop, mount: mount, buy: buy, testFlight: testFlight, thrustStand: thrustStand,
+    startRepair: function () { startRepair(S.tickets[0].id); }, probe: function (p) { probe(p); }, setMode: function (m) { R.mode = m; renderRepair(); },
+    toggle: function (k) { if (k === 'batt') { R.batt = !R.batt; } if (k === 'props') { $('#tProps').click(); return; } if (k === 'arm') { armTest(); return; } renderRepair(); },
+    renderBoard: renderBoard, refresh: refresh, screwIt: function (k) { screwIt(k); }, loose: function () { return looseGroups(); }, setTicket: function (fault, motor) { var t = S.tickets[0]; t.fault = fault; t.motor = motor; }, closeModal: function () { $('#modal').hidden = true; }, R: function () { return R; }
+  };
+  function start() {
+    var h = window.claude && window.claude.hot, done = false;
+    function go(d) { if (done) return; done = true; try { boot(d); } catch (e) { window.__loadFail('משהו נכשל בהפעלת המשחק: ' + e.message); } }
+    if (h && h.ready) { h.ready(function (d) { go(d); }); setTimeout(function () { go(null); }, 4000); } else go(h && h.data || null);
+  }
+  if (window.THREE && THREE.OrbitControls && THREE.Sky && THREE.RoomEnvironment) start();
+  else if (window.__libErr) window.__libErr(!window.THREE ? 'three' : 'examples');
+})();
+
+</script>
+<script>if(!window.THREE){window.__libErr('three');}</script>
+<script>if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("sw.js").catch(function(){});});}</script>
+</body>
+</html>
