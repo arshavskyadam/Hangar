@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>סדנת הרחפנים</title>
-<meta name="claude:search" content="משחק תלת־ממד בעברית שבו מנהלים סדנת רחפנים: לקוחות מזמינים רחפן עם תקציב ודרישות, השחקן קונה מנועים, מדחפים, סוללות ובקרים מקטלוג גדול, בודק על מעמד דחף ומטיס טיסת ניסיון. במעבדת התיקונים מוצאים תקלות עם מולטימטר. סימולטור הנדסה, חשמל ואלקטרוניקה בסגנון משחק ניהול סדנה.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#121417">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,6 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="סדנת רחפנים">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" href="icon-192.png">
+<meta name="claude:search" content="משחק תלת־ממד בעברית שבו מנהלים סדנת רחפנים: לקוחות מזמינים רחפן עם תקציב ודרישות, השחקן קונה מנועים, מדחפים, סוללות ובקרים מקטלוג גדול, בודק על מעמד דחף ומטיס טיסת ניסיון. במעבדת התיקונים מוצאים תקלות עם מולטימטר. סימולטור הנדסה, חשמל ואלקטרוניקה בסגנון משחק ניהול סדנה.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&display=swap">
 <style>
@@ -563,6 +563,36 @@ var W3 = (function () {
     M.rubber = new T.MeshStandardMaterial({ color: 0x18191b, roughness: 0.85 });
   }
 
+  // ---------- איחוד רשתות סטטיות: פחות קריאות ציור ----------
+  function mergeStatic(group, skip) {
+    group.updateMatrixWorld(true);
+    var inv = new T.Matrix4().copy(group.matrixWorld).invert(), byMat = {}, victims = [];
+    group.traverse(function (o) {
+      if (!o.isMesh || o.isSprite || !o.geometry || Array.isArray(o.material)) return;
+      for (var p = o; p && p !== group; p = p.parent) if (skip.indexOf(p) >= 0) return;
+      if (o.material.isShaderMaterial) return;
+      var k = o.material.uuid, e = byMat[k] || (byMat[k] = { mat: o.material, items: [], cast: false, recv: false });
+      e.items.push({ geo: o.geometry, m: new T.Matrix4().multiplyMatrices(inv, o.matrixWorld) }); e.cast = e.cast || o.castShadow; e.recv = e.recv || o.receiveShadow; victims.push(o);
+    });
+    victims.forEach(function (o) { o.parent.remove(o); });
+    Object.keys(byMat).forEach(function (k) {
+      var e = byMat[k], pos = [], nor = [], uv = [];
+      e.items.forEach(function (it) {
+        var g = it.geo.index ? it.geo.toNonIndexed() : it.geo.clone(); g.applyMatrix4(it.m);
+        if (it.m.determinant() < 0) { var pa = g.attributes.position.array, na = g.attributes.normal && g.attributes.normal.array, ua = g.attributes.uv && g.attributes.uv.array; for (var t = 0; t < pa.length; t += 9) { for (var c = 0; c < 3; c++) { var x = pa[t + 3 + c]; pa[t + 3 + c] = pa[t + 6 + c]; pa[t + 6 + c] = x; if (na) { x = na[t + 3 + c]; na[t + 3 + c] = na[t + 6 + c]; na[t + 6 + c] = x; } } if (ua) { var j = t / 3 * 2; for (var c2 = 0; c2 < 2; c2++) { var y = ua[j + 2 + c2]; ua[j + 2 + c2] = ua[j + 4 + c2]; ua[j + 4 + c2] = y; } } } }
+        var pa2 = g.attributes.position.array, n = pa2.length / 3;
+        for (var i = 0; i < pa2.length; i++) pos.push(pa2[i]);
+        if (g.attributes.normal) { var na2 = g.attributes.normal.array; for (i = 0; i < na2.length; i++) nor.push(na2[i]); } else for (i = 0; i < n; i++) nor.push(0, 1, 0);
+        if (g.attributes.uv) { var ua2 = g.attributes.uv.array; for (i = 0; i < ua2.length; i++) uv.push(ua2[i]); } else for (i = 0; i < n * 2; i++) uv.push(0);
+        g.dispose();
+      });
+      var out = new T.BufferGeometry();
+      out.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); out.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+      out.computeBoundingSphere();
+      var mesh = new T.Mesh(out, e.mat); mesh.castShadow = e.cast; mesh.receiveShadow = e.recv; group.add(mesh);
+    });
+  }
+
   // ---------- הסדנה ----------
   function buildShop() {
     shopG = new T.Group(); scene.add(shopG);
@@ -607,7 +637,7 @@ var W3 = (function () {
     });
     // מעמד מסתובב לרחפן
     var turn = new T.Mesh(new T.CylinderGeometry(0.3, 0.31, 0.025, 64), new T.MeshStandardMaterial({ color: 0x202328, roughness: 0.6, metalness: 0.1, envMapIntensity: 0.12 }));
-    turn.position.set(0, 0.92, -0.75); turn.receiveShadow = turn.castShadow = true; shopG.add(turn);
+    turn.position.set(0, 0.92, -0.75); turn.receiveShadow = turn.castShadow = true; shopG.add(turn); turnM = turn;
     // תחנת הלחמה
     var st = new T.Group();
     var base = new T.Mesh(new T.BoxGeometry(0.22, 0.1, 0.16), new T.MeshStandardMaterial({ color: 0x1c3d6e, roughness: 0.4 }));
@@ -640,6 +670,8 @@ var W3 = (function () {
     var fill = new T.DirectionalLight(0xbcd2ff, 0.25); fill.position.set(3, 2.5, 2); shopG.add(fill);
     var rim = new T.PointLight(0x7fb6ff, 4, 4, 2); rim.position.set(1.4, 1.6, -1.9); shopG.add(rim);
     var warm = new T.PointLight(0xff8a3d, 2.5, 3, 2); warm.position.set(1.2, 1.15, -1.0); shopG.add(warm);
+    LIGHTS = { hemi: hemi, key: key, fill: fill, rim: rim, warm: warm };
+    mergeStatic(shopG, [mm, turn]);
   }
 
   function buildMultimeter() {
@@ -716,6 +748,7 @@ var W3 = (function () {
     var sc = sun.shadow.camera; sc.left = -18; sc.right = 18; sc.top = 18; sc.bottom = -18; sc.near = 1; sc.far = 160; sun.shadow.bias = -0.0004;
     fieldG.add(sun, sun.target);
     fieldG.add(new T.HemisphereLight(0xcfe3ff, 0x6b6a45, 0.7));
+    mergeStatic(fieldG, [sky]);
   }
 
   // ---------- בניית רחפן מהרכיבים ----------
@@ -768,7 +801,7 @@ var W3 = (function () {
     list.forEach(function (p) {
       var m = new T.Mesh(screwGeo, M.steel); m.scale.set(r, r * 0.9, r);
       var cross = new T.Mesh(new T.BoxGeometry(1.4, 0.4, 0.25), M.black); cross.position.y = 0.55; m.add(cross);
-      var loose = !(fast && fast[group]);
+      var loose = fast ? !fast[group] : false;
       m.position.copy(p); m.userData.tightY = p.y; m.userData.looseY = p.y + r * 4;
       if (loose) { m.position.y = m.userData.looseY; m.rotation.z = 0.25; }
       g.add(m); arr.push(m);
@@ -954,6 +987,9 @@ var W3 = (function () {
       }
     }
     g.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    var skip = g.userData.motors.concat(g.userData.props); if (g.userData.batt) skip.push(g.userData.batt);
+    Object.keys(g.userData.screws).forEach(function (k) { if (spec.fast && !spec.fast[k]) skip.push.apply(skip, g.userData.screws[k]); });
+    try { mergeStatic(g, skip); } catch (e) { }
     var bbox = new T.Box3().setFromObject(g); g.userData.bottom = bbox.min.y; g.userData.radius = Math.max(bbox.max.x - bbox.min.x, bbox.max.z - bbox.min.z) / 2;
     return g;
   }
@@ -966,7 +1002,7 @@ var W3 = (function () {
     droneSpec = spec; ledMats = [];
     drone = buildDrone(spec);
     // על השולחן: מתאימים גודל לשדה הראייה
-    placeDroneOnBench(); envFor(drone, 0.55);
+    placeDroneOnBench(); envFor(drone, 0.55); if (XR.liteOn) liteify(drone);
     spinTarget = [0, 0, 0, 0]; spin = [0, 0, 0, 0];
     if (opts.cracked != null && drone.userData.props[opts.cracked]) markCrack(opts.cracked);
     if (opts.puffy && drone.userData.batt) drone.userData.batt.scale.y = 1.22;
@@ -986,9 +1022,10 @@ var W3 = (function () {
     var s = (typeof XR !== 'undefined' && XR.on) ? 1 : droneSpec && droneSpec.frame ? Math.min(1.25, 0.55 / Math.max(0.12, drone.userData.size)) : 1; // רחפנים גדולים מוקטנים על השולחן
     drone.userData.benchScale = s;
     drone.scale.setScalar(s);
-    drone.position.set(0, 0.935 - drone.userData.bottom * s, -0.75);
+    drone.position.set(0, 0.935 - drone.userData.bottom * s, benchZ());
     drone.rotation.set(0, 0, 0);
     shopG.add(drone);
+    if (XR.blob) { var br = Math.max(0.12, drone.userData.radius * s) * 2.4; XR.blob.scale.set(br, br, 1); XR.blob.position.set(0, 0.934, benchZ()); XR.blob.visible = XR.liteOn && mode === 'shop'; }
   }
 
   // ---------- מצלמה ----------
@@ -1086,12 +1123,14 @@ var W3 = (function () {
     drone.userData.fieldScale = drone.scale.x; envFor(drone, 1);
     drone.position.set(0, 0.05 - drone.userData.bottom * drone.scale.x, 0); drone.rotation.set(0, 0, 0);
     flight = { plan: plan, t: 0, on: onEvent, done: false, fired: {} };
+    if (XR.on) { sky.visible = false; scene.background = XR.skyTex; if (XR.blob) XR.blob.visible = false; XR.panel.visible = false; recenter(); }
     var sz0 = drone.userData.size * drone.scale.x; camera.position.set(0.7 + sz0 * 2.2, 0.35 + sz0 * 0.8, 1.0 + sz0 * 2.6); controls.target.set(0, 0.15, 0); controls.update();
   }
   function endFlight() {
     flight = null; mode = 'shop'; renderer.toneMappingExposure = 1.0; fieldG.visible = false; shopG.visible = true; scene.environment = pmremShop; scene.background = new T.Color(0x14161a);
     if (drone) { drone.parent && drone.parent.remove(drone); placeDroneOnBench(); envFor(drone, 0.55); }
     spinTarget = [0, 0, 0, 0]; frameBench(true);
+    if (XR.on) { sky.visible = true; recenter(); XR.panel.visible = true; XR.dirty = true; }
   }
   function updateFlight(dt) {
     var f = flight, p = f.plan, t = (f.t += dt), d = drone, base = 0.05 - d.userData.bottom * d.scale.x;
@@ -1248,35 +1287,34 @@ var W3 = (function () {
 
 
   // ================= מצב VR (WebXR) =================
-  var XR = { on: false, rig: null, ctrls: [], panel: null, pctx: null, ptex: null, btns: [], page: 0, viewFn: null, guide: null, drill: null, lastCollect: 0, grab: null, hover: null, screwHot: null };
-  var skinM = null;
-  function capsule(len, r) {
-    var g = new T.Group();
-    var c = new T.Mesh(new T.CylinderGeometry(r, r * 0.92, len, 12), skinM); c.rotation.x = Math.PI / 2; c.position.z = -len / 2;
-    var s = new T.Mesh(new T.SphereGeometry(r, 12, 10), skinM);
-    var tip = new T.Mesh(new T.SphereGeometry(r * 0.92, 12, 10), skinM); tip.position.z = -len;
-    g.add(c, s, tip); return g;
-  }
+  // גרסה 3: ביצועים קודם (בלי צללים, חומרים קלים, ציור התפריט רק כשמשהו משתנה), ואז נוחות.
+  var XR = { on: false, rig: null, ctrls: [], panel: null, pmesh: null, pctx: null, ptex: null, btns: [], page: 0, guide: null, grab: null, hover: null, screwHot: null,
+    dirty: true, lastDraw: -1, hl: null, cursor: null, liteOn: false, frames: 0, needRecenter: false, viewKey: '', tele: null, teleCtx: null, teleTex: null, teleTxt: '', teleT: 0, skyTex: null, blob: null, saved: null, drillHand: null };
+  var skinM = null, LIGHTS = {}, turnM = null, liteCache = new Map();
+  var PW = 1024, PH = 1280, PANEL_W = 0.5, PANEL_H = 0.625;
+  var v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3(), q1 = new T.Quaternion(), m1 = new T.Matrix4(), YAX = new T.Vector3(0, 1, 0);
+
+  // ---------- ידיים ומברגה (מעט רשתות, חומר קל) ----------
+  function seg(len, r) { var m = new T.Mesh(new T.CapsuleGeometry(r, len, 3, 10), skinM); m.rotation.x = Math.PI / 2; m.position.z = -len / 2; return m; }
   function makeHand(left) {
-    if (!skinM) skinM = new T.MeshPhysicalMaterial({ color: 0xb87656, roughness: 0.6, sheen: 0.25, sheenColor: new T.Color(0xffb090), envMapIntensity: 0.4 });
+    if (!skinM) skinM = new T.MeshStandardMaterial({ color: 0xb87656, roughness: 0.62, envMapIntensity: 0.45 });
     var hand = new T.Group(), flat = new T.Group(); hand.add(flat);
     var palm = new T.Mesh(roundedBox(0.075, 0.026, 0.085, 0.012), skinM); palm.position.z = -0.005; flat.add(palm);
     var fingers = [], defs = [[-0.027, [0.042, 0.026, 0.02], 0.0085], [-0.009, [0.047, 0.029, 0.022], 0.009], [0.009, [0.044, 0.027, 0.021], 0.0085], [0.026, [0.035, 0.021, 0.018], 0.0075]];
     defs.forEach(function (d) {
       var base = new T.Group(); base.position.set(d[0], 0, -0.047); flat.add(base);
       var segs = [], parent = base;
-      d[1].forEach(function (L) { var sg = new T.Group(); sg.add(capsule(L, d[2])); parent.add(sg); segs.push(sg); var nxt = new T.Group(); nxt.position.z = -L; sg.add(nxt); parent = nxt; });
+      d[1].forEach(function (L) { var sg = new T.Group(); sg.add(seg(L, d[2])); parent.add(sg); segs.push(sg); var nxt = new T.Group(); nxt.position.z = -L; sg.add(nxt); parent = nxt; });
       fingers.push(segs);
     });
     var tb = new T.Group(); tb.position.set(-0.036, -0.004, 0.012); tb.rotation.y = 0.75; tb.rotation.z = -0.4; flat.add(tb);
-    var t1 = new T.Group(); t1.add(capsule(0.035, 0.011)); tb.add(t1); var t2n = new T.Group(); t2n.position.z = -0.035; t1.add(t2n);
-    var t2 = new T.Group(); t2.add(capsule(0.028, 0.0095)); t2n.add(t2); var t3n = new T.Group(); t3n.position.z = -0.028; t2.add(t3n);
-    var t3 = new T.Group(); t3.add(capsule(0.022, 0.009)); t3n.add(t3);
-    var wrist = new T.Mesh(new T.CylinderGeometry(0.024, 0.028, 0.035, 16), skinM); wrist.rotation.x = Math.PI / 2; wrist.position.z = 0.052; wrist.scale.x = 1.3; flat.add(wrist);
+    var t1 = new T.Group(); t1.add(seg(0.035, 0.011)); tb.add(t1); var t2n = new T.Group(); t2n.position.z = -0.035; t1.add(t2n);
+    var t2 = new T.Group(); t2.add(seg(0.028, 0.0095)); t2n.add(t2); var t3n = new T.Group(); t3n.position.z = -0.028; t2.add(t3n);
+    var t3 = new T.Group(); t3.add(seg(0.022, 0.009)); t3n.add(t3);
+    var wrist = new T.Mesh(new T.CylinderGeometry(0.024, 0.028, 0.035, 14), skinM); wrist.rotation.x = Math.PI / 2; wrist.position.z = 0.052; wrist.scale.x = 1.3; flat.add(wrist);
     if (left) flat.scale.x = -1;
     flat.rotation.z = left ? Math.PI / 2 : -Math.PI / 2; flat.rotation.x = -0.35; flat.position.set(left ? 0.01 : -0.01, 0, 0.03);
     hand.userData = { fingers: fingers, thumb: [t1, t2, t3] };
-    hand.traverse(function (o) { o.castShadow = true; });
     return hand;
   }
   function curlHand(h, trig, grip, thumbDown) {
@@ -1286,26 +1324,21 @@ var W3 = (function () {
   }
   function makeDrill() {
     var d = new T.Group();
-    var orange = new T.MeshPhysicalMaterial({ color: 0xff5a1f, roughness: 0.45, clearcoat: 0.35 });
-    var shell = new T.MeshPhysicalMaterial({ color: 0x2a2c30, roughness: 0.55, clearcoat: 0.2 });
+    var orange = new T.MeshStandardMaterial({ color: 0xff5a1f, roughness: 0.45 });
+    var shell = new T.MeshStandardMaterial({ color: 0x2a2c30, roughness: 0.55 });
     var rubber = new T.MeshStandardMaterial({ color: 0x141517, roughness: 0.95 });
-    // גוף המנוע: פרופיל מסובב לאורך ציר Z
     var prof = [[0, 0.07], [0.018, 0.068], [0.026, 0.05], [0.028, 0.0], [0.027, -0.04], [0.022, -0.075], [0.016, -0.085], [0, -0.086]].map(function (p) { return new T.Vector2(p[0], p[1]); });
-    var body = new T.Mesh(new T.LatheGeometry(prof, 32), shell); body.rotation.x = -Math.PI / 2; body.position.set(0, 0.035, -0.035);
-    var side = new T.Mesh(new T.CylinderGeometry(0.0285, 0.0285, 0.07, 32, 1, true, -0.9, 1.8), orange); side.rotation.x = Math.PI / 2; side.position.set(0, 0.035, -0.025);
-    d.add(body, side);
-    for (var i = 0; i < 5; i++) { var v = new T.Mesh(new T.BoxGeometry(0.002, 0.012, 0.004), rubber); v.position.set(0.026, 0.04, 0.012 + i * 0.008); d.add(v); var v2 = v.clone(); v2.position.x = -0.026; d.add(v2); }
+    var body = new T.Mesh(new T.LatheGeometry(prof, 20), shell); body.rotation.x = -Math.PI / 2; body.position.set(0, 0.035, -0.035);
+    var side = new T.Mesh(new T.CylinderGeometry(0.0285, 0.0285, 0.07, 20, 1, true, -0.9, 1.8), orange); side.rotation.x = Math.PI / 2; side.position.set(0, 0.035, -0.025);
     var handle = new T.Mesh(roundedBox(0.03, 0.1, 0.036, 0.012), rubber); handle.position.set(0, -0.022, 0.008); handle.rotation.x = 0.18;
     var grip = new T.Mesh(roundedBox(0.031, 0.07, 0.02, 0.008), orange); grip.position.set(0, -0.02, 0.022); grip.rotation.x = 0.18;
     var pack = new T.Mesh(roundedBox(0.052, 0.034, 0.078, 0.01), shell); pack.position.set(0, -0.085, 0.012);
     var stripe = new T.Mesh(new T.BoxGeometry(0.053, 0.006, 0.079), orange); stripe.position.set(0, -0.072, 0.012);
-    var led = new T.Mesh(new T.SphereGeometry(0.003, 8, 8), new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffee, emissiveIntensity: 2 })); led.position.set(0, -0.004, -0.02);
     var trig = new T.Mesh(roundedBox(0.01, 0.022, 0.012, 0.004), shell); trig.position.set(0, 0.006, -0.012);
-    d.add(handle, grip, pack, stripe, led, trig);
+    d.add(body, side, handle, grip, pack, stripe, trig);
     var chuck = new T.Group(); chuck.position.set(0, 0.035, -0.125);
-    var c1 = new T.Mesh(new T.CylinderGeometry(0.014, 0.017, 0.026, 28), new T.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.4, metalness: 0.6 })); c1.rotation.x = Math.PI / 2;
-    var c2 = new T.Mesh(new T.CylinderGeometry(0.009, 0.013, 0.012, 24), M.steel); c2.rotation.x = Math.PI / 2; c2.position.z = -0.018;
-    for (var k = 0; k < 10; k++) { var r = new T.Mesh(new T.BoxGeometry(0.0015, 0.003, 0.022), M.black); var a = k / 10 * Math.PI * 2; r.position.set(Math.cos(a) * 0.0155, Math.sin(a) * 0.0155, 0); r.rotation.z = a; chuck.add(r); }
+    var c1 = new T.Mesh(new T.CylinderGeometry(0.014, 0.017, 0.026, 10), new T.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.4, metalness: 0.6 })); c1.rotation.x = Math.PI / 2;
+    var c2 = new T.Mesh(new T.CylinderGeometry(0.009, 0.013, 0.012, 10), M.steel); c2.rotation.x = Math.PI / 2; c2.position.z = -0.018;
     chuck.add(c1, c2); d.add(chuck);
     var bit = new T.Group(); bit.position.set(0, 0.035, -0.16);
     var hex = new T.Mesh(new T.CylinderGeometry(0.0032, 0.0032, 0.03, 6), M.steel); hex.rotation.x = Math.PI / 2;
@@ -1313,116 +1346,318 @@ var W3 = (function () {
     bit.add(hex, tipc); d.add(bit);
     var tip = new T.Object3D(); tip.position.set(0, 0.035, -0.188); d.add(tip);
     d.userData = { tip: tip, chuck: chuck, bit: bit };
-    d.traverse(function (o) { o.castShadow = true; });
     return d;
   }
-  // ---------- לוח תפריט צף ----------
-  function makePanel() {
-    var c = document.createElement('canvas'); c.width = 1024; c.height = 1024;
-    XR.pctx = c.getContext('2d'); XR.ptex = new T.CanvasTexture(c); XR.ptex.encoding = T.sRGBEncoding;
-    var m = new T.Mesh(new T.PlaneGeometry(0.62, 0.62), new T.MeshBasicMaterial({ map: XR.ptex, transparent: true }));
-    m.position.set(-0.62, 1.32, -0.55); m.rotation.y = 0.55; m.renderOrder = 5;
-    XR.panel = m; scene.add(m); m.visible = false;
-    var gc = document.createElement('canvas'); gc.width = 1024; gc.height = 640; var gt = new T.CanvasTexture(gc); gt.encoding = T.sRGBEncoding;
-    drawGuide(gc.getContext('2d'));
-    XR.guide = new T.Mesh(new T.PlaneGeometry(0.8, 0.5), new T.MeshBasicMaterial({ map: gt, transparent: true }));
-    XR.guide.position.set(0, 1.45, -0.95); scene.add(XR.guide); XR.guide.visible = false;
+
+  // ---------- מצב קל לביצועים ----------
+  function liteMat(m) {
+    var c = liteCache.get(m);
+    if (!c) {
+      c = new T.MeshStandardMaterial({ map: m.map, color: m.color, roughness: Math.min(1, m.roughness + 0.05), metalness: m.metalness, envMapIntensity: m.envMapIntensity, transparent: m.transparent, opacity: m.opacity, side: m.side, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, emissiveMap: m.emissiveMap, depthWrite: m.depthWrite });
+      c.userData = m.userData; liteCache.set(m, c);
+    }
+    return c;
   }
+  function liteify(root) { if (!root) return; root.traverse(function (o) { if (o.isMesh && o.material && o.material.isMeshPhysicalMaterial) { o.userData.fullMat = o.material; o.material = liteMat(o.material); } }); }
+  function unlite(root) { if (!root) return; root.traverse(function (o) { if (o.userData && o.userData.fullMat) { o.material = o.userData.fullMat; delete o.userData.fullMat; } }); }
+  function setLite(on) {
+    if (XR.liteOn === on) return; XR.liteOn = on;
+    renderer.shadowMap.enabled = !on;
+    if (LIGHTS.key) LIGHTS.key.castShadow = !on;
+    if (sun) sun.castShadow = !on;
+    if (LIGHTS.rim) LIGHTS.rim.visible = !on;
+    if (LIGHTS.warm) LIGHTS.warm.visible = !on;
+    if (LIGHTS.hemi) LIGHTS.hemi.intensity = on ? 0.4 : 0.15;
+    if (LIGHTS.fill) LIGHTS.fill.intensity = on ? 0.5 : 0.25;
+    if (on) liteify(scene); else unlite(scene);
+    scene.traverse(function (o) { if (o.material) [].concat(o.material).forEach(function (m) { m.needsUpdate = true; }); });
+    if (XR.blob) XR.blob.visible = on && mode === 'shop';
+  }
+  function precompile() {
+    try {
+      renderer.compile(scene, camera);
+      var sv = shopG.visible, fv = fieldG.visible, env = scene.environment;
+      shopG.visible = false; fieldG.visible = true; scene.environment = pmremField; renderer.compile(scene, camera);
+      shopG.visible = sv; fieldG.visible = fv; scene.environment = env;
+    } catch (e) { }
+  }
+  function skyCube() {
+    if (XR.skyTex) return XR.skyTex;
+    try {
+      var rt = new T.WebGLCubeRenderTarget(256, { type: T.HalfFloatType }), cc = new T.CubeCamera(1, 20000, rt), s = new T.Scene(), sk = new T.Sky();
+      sk.scale.setScalar(10000);
+      ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG', 'sunPosition'].forEach(function (k) { var v = sky.material.uniforms[k].value; if (v.copy) sk.material.uniforms[k].value.copy(v); else sk.material.uniforms[k].value = v; });
+      s.add(sk); cc.update(renderer, s); XR.skyTex = rt.texture;
+    } catch (e) { XR.skyTex = null; }
+    return XR.skyTex;
+  }
+  function blobShadow() {
+    if (XR.blob) return XR.blob;
+    var t = canvasTex(128, 128, function (g) { var gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(0,0,0,0.55)'); gr.addColorStop(0.6, 'rgba(0,0,0,0.25)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
+    var b = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+    b.rotation.x = -Math.PI / 2; b.renderOrder = 1; b.visible = false; shopG.add(b); XR.blob = b; return b;
+  }
+  function benchZ() { return XR.on ? -0.42 : -0.75; }
+
+  // ---------- תצוגת התפריט ----------
   function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-  function drawGuide(g) {
-    g.fillStyle = 'rgba(16,18,22,0.95)'; rr(g, 0, 0, 1024, 640, 40); g.fill();
-    g.direction = 'rtl'; g.textAlign = 'right'; g.fillStyle = '#f3f1ec'; g.font = '900 54px Heebo, Arial'; g.fillText('הכפתורים בבקרים', 960, 90);
-    var rows = [['הדק (אצבע)', 'לחיצה בתפריט · הפעלת המברגה'], ['אחיזה (צד)', 'יד שמאל: לתפוס ולסובב את הרחפן'], ['ג׳ויסטיק', 'לסובב את הרחפן על השולחן'], ['A או X', 'להציג או להסתיר את התפריט'], ['B או Y', 'להציג שוב את ההסבר הזה']];
-    rows.forEach(function (r, i) {
-      var y = 170 + i * 88; g.fillStyle = '#ff5a1f'; rr(g, 600, y - 46, 360, 64, 18); g.fill();
-      g.fillStyle = '#1a0b04'; g.font = '800 34px Heebo, Arial'; g.fillText(r[0], 940, y - 2);
-      g.fillStyle = '#f3f1ec'; g.font = '500 34px Heebo, Arial'; g.fillText(r[1], 570, y - 2);
-    });
-    g.fillStyle = '#a7adb5'; g.font = '500 28px Heebo, Arial'; g.fillText('המברגה ביד ימין. מקרבים אותה לבורג שזוהר ולוחצים על ההדק.', 960, 610);
-  }
+  function fit(g, t, maxW) { t = String(t); if (g.measureText(t).width <= maxW) return t; while (t.length > 3 && g.measureText(t + '…').width > maxW) t = t.slice(0, -1); return t + '…'; }
   function wrapText(g, t, x, y, maxW, lh, maxLines) {
     var words = String(t).split(' '), line = '', n = 0;
     for (var i = 0; i < words.length; i++) {
       var test = line ? line + ' ' + words[i] : words[i];
-      if (g.measureText(test).width > maxW && line) { g.fillText(line, x, y); y += lh; line = words[i]; if (++n >= maxLines - 1) { line = line + '…'; break; } }
+      if (g.measureText(test).width > maxW && line) { if (n >= maxLines - 1) { line = fit(g, line + ' ' + words.slice(i).join(' '), maxW); break; } g.fillText(line, x, y); y += lh; line = words[i]; n++; }
       else line = test;
     }
     g.fillText(line, x, y); return y + lh;
   }
+  function makePanel() {
+    var c = document.createElement('canvas'); c.width = PW; c.height = PH;
+    XR.pctx = c.getContext('2d'); XR.ptex = new T.CanvasTexture(c); XR.ptex.encoding = T.sRGBEncoding; XR.ptex.anisotropy = 4;
+    var pg = new T.Group();
+    XR.pmesh = new T.Mesh(new T.PlaneGeometry(PANEL_W, PANEL_H), new T.MeshBasicMaterial({ map: XR.ptex, transparent: true, toneMapped: false }));
+    pg.add(XR.pmesh);
+    XR.hl = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, depthWrite: false, toneMapped: false }));
+    XR.hl.position.z = 0.002; XR.hl.visible = false; pg.add(XR.hl);
+    var gc = document.createElement('canvas'); gc.width = 1024; gc.height = 600; var gt = new T.CanvasTexture(gc); gt.encoding = T.sRGBEncoding;
+    drawGuide(gc.getContext('2d'));
+    XR.guide = new T.Mesh(new T.PlaneGeometry(0.5, 0.293), new T.MeshBasicMaterial({ map: gt, transparent: true, toneMapped: false }));
+    XR.guide.position.set(0, PANEL_H / 2 + 0.17, 0.01); XR.guide.visible = false; pg.add(XR.guide);
+    XR.cursor = new T.Mesh(new T.CircleGeometry(0.005, 16), new T.MeshBasicMaterial({ color: 0x8fd3ff, toneMapped: false, depthTest: false }));
+    XR.cursor.renderOrder = 30; XR.cursor.visible = false; pg.add(XR.cursor);
+    XR.panel = pg; pg.visible = false; XR.rig.add(pg);
+    // מסך קטן לטלמטריה בזמן טיסה
+    var tc = document.createElement('canvas'); tc.width = 768; tc.height = 160; XR.teleCtx = tc.getContext('2d'); XR.teleTex = new T.CanvasTexture(tc); XR.teleTex.encoding = T.sRGBEncoding;
+    XR.tele = new T.Mesh(new T.PlaneGeometry(0.42, 0.0875), new T.MeshBasicMaterial({ map: XR.teleTex, transparent: true, toneMapped: false }));
+    XR.tele.visible = false; XR.rig.add(XR.tele);
+  }
+  function drawGuide(g) {
+    g.clearRect(0, 0, 1024, 600); g.fillStyle = 'rgba(16,18,22,0.94)'; rr(g, 0, 0, 1024, 600, 36); g.fill();
+    g.direction = 'rtl'; g.textAlign = 'right'; g.fillStyle = '#f3f1ec'; g.font = '900 52px Heebo, Arial'; g.fillText('איך משחקים', 970, 80);
+    var rows = [['הדק', 'ללחוץ על כפתור · להפעיל את המברגה'], ['אחיזה', 'לתפוס ולסובב את הרחפן'], ['ג׳ויסטיק', 'לסובב את הרחפן על השולחן'], ['A או X', 'להביא את התפריט מולך'], ['B או Y', 'להציג או להסתיר את ההסבר']];
+    rows.forEach(function (r, i) {
+      var y = 150 + i * 80; g.fillStyle = '#ff5a1f'; rr(g, 730, y - 44, 240, 62, 16); g.fill();
+      g.fillStyle = '#1a0b04'; g.font = '800 34px Heebo, Arial'; g.fillText(r[0], 950, y);
+      g.fillStyle = '#f3f1ec'; g.font = '500 34px Heebo, Arial'; g.fillText(r[1], 700, y);
+    });
+    g.fillStyle = '#a7adb5'; g.font = '500 28px Heebo, Arial'; g.fillText('המברגה מופיעה ביד ימין כשמקרבים אותה לבורג כחול.', 970, 565);
+  }
+  function txt(e) { return e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; }
   function collectUI() {
     var root = null, modal = document.getElementById('modal'), shop = document.getElementById('shop');
     if (!modal.hidden) root = modal; else if (!shop.hidden) root = shop; else { var sh = document.getElementById('sheet'); root = sh && !sh.hidden ? sh.querySelector('section:not([hidden])') : null; }
-    var view = { title: '', lines: [], btns: [] };
-    if (!root) return view;
+    var v = { key: '', title: '', lines: [], chips: [], main: [], cards: [], toast: '', toastBad: false, money: txt(document.getElementById('money')), rep: txt(document.getElementById('rep')) };
+    var to = document.getElementById('toast'); if (to && /show/.test(to.className)) { v.toast = txt(to); v.toastBad = /bad/.test(to.className); }
+    if (!root) return v;
     var h2 = root.querySelector('h2'), task = root.querySelector('.task');
-    view.title = (h2 && h2.textContent) || (task && task.textContent) || '';
-    [].forEach.call(root.querySelectorAll('#modalBody p, .reading, .screws span, .meters div, .readout div, .checks li'), function (e) { if (view.lines.length < 5) view.lines.push(e.textContent.replace(/\s+/g, ' ').trim()); });
+    v.title = txt(h2) || txt(task) || '';
+    v.key = (root.id || '') + '|' + v.title + '|' + (root.querySelector('.tab.on') ? txt(root.querySelector('.tab.on')) : '');
+    if (h2 && task && root.id !== 'board') v.lines.push(txt(task));
+    [].forEach.call(root.querySelectorAll('#modalBody p, #modalBody li, .reading, .screws span, .meters div, .readout div, .probes .pr'), function (e) { if (v.lines.length < 6) v.lines.push(txt(e)); });
+    if (root.id === 'board') {
+      [].forEach.call(root.querySelectorAll('article.card'), function (a) {
+        var b = a.querySelector('button'); v.cards.push({ title: txt(a.querySelector('.who')), sub: txt(a.querySelector('.task')), chips: [].map.call(a.querySelectorAll('.chip'), txt).slice(0, 4).join(' · '), price: txt(a.querySelector('.pay')), act: b ? txt(b) : '', el: b, primary: b && b.classList.contains('primary') });
+      });
+      return v;
+    }
+    if (root.id === 'shop') {
+      [].forEach.call(root.querySelectorAll('.tab'), function (b) { v.chips.push({ t: txt(b), el: b, on: b.classList.contains('on') }); });
+      var close = root.querySelector('#closeShop'), un = root.querySelector('#unmount');
+      if (close) v.main.push({ t: 'חזרה לרחפן', el: close, small: true });
+      if (un) v.main.push({ t: 'להסיר מהרחפן', el: un, small: true });
+      [].forEach.call(root.querySelectorAll('.item'), function (it) {
+        var b = it.querySelector('button'), tt = it.querySelector('.ititle');
+        var name = tt ? tt.childNodes[0].textContent.trim() : '', have = txt(it.querySelector('.have'));
+        v.cards.push({ title: name, sub: have, chips: [].map.call(it.querySelectorAll('.chip'), txt).join(' · '), price: txt(it.querySelector('.pay')), act: b ? txt(b) : 'מותקן', el: b, primary: b && b.classList.contains('primary'), on: it.classList.contains('on') });
+      });
+      return v;
+    }
     [].forEach.call(root.querySelectorAll('button'), function (b) {
-      if (b.offsetParent === null && !root.contains(b)) return;
-      var label = b.textContent.replace(/\s+/g, ' ').trim(), it = b.closest('.item');
-      if (it) { var tt = it.querySelector('.ititle'); label = (tt ? tt.textContent.trim() : '') + ' · ' + label; }
-      view.btns.push({ t: label, el: b, primary: b.classList.contains('primary'), on: b.classList.contains('on') || b.classList.contains('full') });
+      var c = b.classList, label = txt(b);
+      if (b.id === 'backBoard') label = 'ללוח ההזמנות';
+      if (c.contains('slot')) label = txt(b.querySelector('.sl')) + ': ' + txt(b.querySelector('.sv'));
+      if (c.contains('grp') || c.contains('mode') || c.contains('pt') || c.contains('ghost') || c.contains('tab')) v.chips.push({ t: label, el: b, on: c.contains('on') || c.contains('red') || c.contains('blk'), red: c.contains('red'), blk: c.contains('blk') });
+      else v.main.push({ t: label, el: b, primary: c.contains('primary'), on: c.contains('on') || c.contains('full') });
     });
-    return view;
+    return v;
   }
   function drawPanel() {
-    var g = XR.pctx, v = collectUI(); XR.btns = [];
-    g.clearRect(0, 0, 1024, 1024); g.fillStyle = 'rgba(16,18,22,0.94)'; rr(g, 0, 0, 1024, 1024, 40); g.fill();
-    g.direction = 'rtl'; g.textAlign = 'right'; g.fillStyle = '#f3f1ec'; g.font = '900 46px Heebo, Arial';
-    var y = wrapText(g, v.title || 'סדנת הרחפנים', 970, 80, 920, 54, 2);
-    g.font = '500 30px Heebo, Arial'; g.fillStyle = '#c8ccd2';
-    v.lines.forEach(function (l) { y = wrapText(g, l, 970, y, 920, 38, 2); });
-    y += 10;
-    var per = 10, pages = Math.max(1, Math.ceil(v.btns.length / per)); if (XR.page >= pages) XR.page = 0;
-    var list = v.btns.slice(XR.page * per, XR.page * per + per), bw = 450, bh = 70;
-    list.forEach(function (b, i) {
-      var col = i % 2, row = Math.floor(i / 2), x = col ? 40 : 534, by = y + row * (bh + 14);
-      if (by + bh > 900) return;
-      var hot = XR.hover && XR.hover.el === b.el;
-      g.fillStyle = b.primary ? '#ff5a1f' : b.on ? 'rgba(143,211,255,0.25)' : 'rgba(255,255,255,0.09)'; if (hot) g.fillStyle = b.primary ? '#ff8050' : 'rgba(255,255,255,0.25)';
-      rr(g, x, by, bw, bh, 18); g.fill();
-      g.fillStyle = b.primary ? '#1a0b04' : '#f3f1ec'; g.font = '700 28px Heebo, Arial';
-      var t = b.t; while (g.measureText(t).width > bw - 30 && t.length > 4) t = t.slice(0, -2); if (t !== b.t) t += '…';
-      g.fillText(t, x + bw - 18, by + 46);
-      XR.btns.push({ x: x, y: by, w: bw, h: bh, el: b.el });
-    });
-    if (pages > 1) {
-      [['הבא ←', 40, function () { XR.page = (XR.page + 1) % pages; }], ['→ הקודם', 534, function () { XR.page = (XR.page - 1 + pages) % pages; }]].forEach(function (p) {
-        g.fillStyle = 'rgba(143,211,255,0.2)'; rr(g, p[1], 920, 450, 70, 18); g.fill(); g.fillStyle = '#8fd3ff'; g.font = '700 28px Heebo, Arial'; g.fillText(p[0] + '  (' + (XR.page + 1) + '/' + pages + ')', p[1] + 430, 966);
-        XR.btns.push({ x: p[1], y: 920, w: 450, h: 70, fn: p[2] });
+    var g = XR.pctx, v = collectUI(); XR.btns = []; XR.lastDraw = tNow; XR.dirty = false;
+    if (v.key !== XR.viewKey) { XR.viewKey = v.key; XR.page = 0; }
+    g.clearRect(0, 0, PW, PH); g.fillStyle = 'rgba(17,19,23,0.96)'; rr(g, 0, 0, PW, PH, 44); g.fill();
+    g.direction = 'rtl'; g.textAlign = 'right';
+    // כותרת עליונה
+    g.fillStyle = 'rgba(255,255,255,0.06)'; rr(g, 0, 0, PW, 92, 44); g.fill(); g.fillRect(0, 50, PW, 42);
+    g.fillStyle = '#ff7a3d'; g.font = '800 34px Heebo, Arial'; g.fillText('סדנת הרחפנים', PW - 40, 60);
+    g.direction = 'ltr'; g.textAlign = 'left'; g.fillStyle = '#f3f1ec'; g.font = '700 34px Heebo, Arial'; g.fillText(v.money + '    ★ ' + v.rep, 40, 60); g.textAlign = 'right'; g.direction = 'rtl';
+    var y = 104;
+    if (v.toast) { g.fillStyle = v.toastBad ? '#7a1f1f' : '#1f4d33'; rr(g, 30, y, PW - 60, 70, 18); g.fill(); g.fillStyle = '#fff'; g.font = '700 32px Heebo, Arial'; g.fillText(fit(g, v.toast, PW - 110), PW - 55, y + 47); y += 86; }
+    y += 50;
+    g.fillStyle = '#f3f1ec'; g.font = '900 50px Heebo, Arial';
+    y = wrapText(g, v.title || 'סדנת הרחפנים', PW - 50, y, PW - 100, 60, 2);
+    g.font = '500 33px Heebo, Arial'; g.fillStyle = '#c8ccd2';
+    v.lines.forEach(function (l) { if (y < 640) y = wrapText(g, l, PW - 50, y, PW - 100, 42, 2); });
+    y += 6;
+    // שורת כפתורים קטנים
+    if (v.chips.length) {
+      g.font = '700 30px Heebo, Arial';
+      var x = PW - 40, rowH = 66, rows = 0;
+      v.chips.forEach(function (c) {
+        var w = Math.min(420, g.measureText(c.t).width + 46);
+        if (x - w < 40) { x = PW - 40; y += rowH + 12; rows++; }
+        if (rows > 3) return;
+        g.fillStyle = c.red ? '#c4231c' : c.blk ? '#3a3d44' : c.on ? '#8fd3ff' : 'rgba(255,255,255,0.12)'; rr(g, x - w, y, w, rowH, 33); g.fill();
+        g.fillStyle = c.on && !c.red && !c.blk ? '#0b1a24' : '#f3f1ec'; g.fillText(fit(g, c.t, w - 30), x - 23, y + 44);
+        XR.btns.push({ x: x - w, y: y, w: w, h: rowH, el: c.el });
+        x -= w + 12;
       });
+      y += rowH + 22;
     }
+    // אזור ראשי: כרטיסים (חנות או לוח) או כפתורים גדולים
+    var bottom = PH - 130, items = v.cards.length ? v.cards : v.main, isCard = !!v.cards.length;
+    if (isCard && v.main.length) { // כפתורי חזרה בחנות
+      g.font = '700 32px Heebo, Arial'; var bx = PW - 40;
+      v.main.forEach(function (b) { var w = g.measureText(b.t).width + 60; g.fillStyle = 'rgba(255,255,255,0.12)'; rr(g, bx - w, y, w, 70, 20); g.fill(); g.fillStyle = '#f3f1ec'; g.fillText(b.t, bx - 30, y + 47); XR.btns.push({ x: bx - w, y: y, w: w, h: 70, el: b.el }); bx -= w + 14; });
+      y += 88;
+    }
+    var cols = !isCard && items.length > 5 ? 2 : 1, ih = isCard ? 178 : (cols === 2 ? 88 : 100), gap = 14;
+    var per = Math.max(1, Math.floor((bottom - y + gap) / (ih + gap))) * cols, pages = Math.max(1, Math.ceil(items.length / per));
+    if (XR.page >= pages) XR.page = pages - 1;
+    var cw = cols === 2 ? (PW - 60 - 14) / 2 : PW - 60;
+    var slice = items.slice(XR.page * per, XR.page * per + per);
+    slice.forEach(function (it, idx) {
+      if (isCard) {
+        g.font = '800 32px Heebo, Arial'; var aw = it.el ? Math.min(400, g.measureText(it.act).width + 64) : 0;
+        g.font = '800 36px Heebo, Arial'; var pw = g.measureText(it.price || '').width + 20;
+        g.fillStyle = it.on ? 'rgba(143,211,255,0.16)' : 'rgba(255,255,255,0.07)'; rr(g, 30, y, PW - 60, ih, 24); g.fill();
+        if (it.on) { g.strokeStyle = '#8fd3ff'; g.lineWidth = 4; rr(g, 30, y, PW - 60, ih, 24); g.stroke(); }
+        g.textAlign = 'left'; g.direction = 'ltr'; g.fillStyle = '#ffd08a'; g.fillText(it.price || '', 60, y + 52); g.textAlign = 'right'; g.direction = 'rtl';
+        g.fillStyle = '#f3f1ec'; g.font = '800 36px Heebo, Arial'; g.fillText(fit(g, it.title, PW - 140 - pw), PW - 60, y + 52);
+        var ty = y + 92, tw = PW - 140 - aw - 20;
+        if (it.sub) { g.fillStyle = '#9fd8a8'; g.font = '600 28px Heebo, Arial'; g.fillText(fit(g, it.sub, tw), PW - 60, ty); ty += 38; }
+        if (it.chips) { g.fillStyle = '#b9bec6'; g.font = '500 27px Heebo, Arial'; ty = wrapText(g, it.chips, PW - 60, ty, tw, 34, it.sub ? 1 : 2); }
+        if (it.el) {
+          g.fillStyle = it.primary ? '#ff5a1f' : 'rgba(143,211,255,0.28)'; rr(g, 50, y + ih - 76, aw, 60, 18); g.fill();
+          g.fillStyle = it.primary ? '#1a0b04' : '#e9f6ff'; g.font = '800 32px Heebo, Arial'; g.textAlign = 'center'; g.fillText(it.act, 50 + aw / 2, y + ih - 35); g.textAlign = 'right';
+          XR.btns.push({ x: 30, y: y, w: PW - 60, h: ih, el: it.el });
+        } else { g.fillStyle = '#8fd3ff'; g.font = '700 30px Heebo, Arial'; g.textAlign = 'left'; g.fillText(it.act, 60, y + ih - 35); g.textAlign = 'right'; }
+        y += ih + gap;
+      } else {
+        var col = cols === 2 ? idx % 2 : 0, x0 = cols === 2 ? (col ? 30 : 30 + cw + 14) : 30;
+        g.fillStyle = it.primary ? '#ff5a1f' : it.on ? 'rgba(143,211,255,0.22)' : 'rgba(255,255,255,0.10)'; rr(g, x0, y, cw, ih, 22); g.fill();
+        g.fillStyle = it.primary ? '#1a0b04' : '#f3f1ec'; g.font = (cols === 2 ? '700 31px' : '800 38px') + ' Heebo, Arial'; g.fillText(fit(g, it.t, cw - 50), x0 + cw - 26, y + ih / 2 + 12);
+        XR.btns.push({ x: x0, y: y, w: cw, h: ih, el: it.el });
+        if (cols === 1 || col === 1 || idx === slice.length - 1) y += ih + gap;
+      }
+    });
+    // שורה תחתונה: דפים וסידור המקום
+    var fy = PH - 108;
+    g.font = '700 30px Heebo, Arial';
+    if (pages > 1) {
+      [[PW - 40 - 300, '→ הקודם', function () { XR.page = (XR.page - 1 + pages) % pages; XR.dirty = true; }], [300, 'הבא ←', function () { XR.page = (XR.page + 1) % pages; XR.dirty = true; }]].forEach(function (p, i) {
+        var x0 = i ? 340 : PW - 340; g.fillStyle = 'rgba(143,211,255,0.22)'; rr(g, x0, fy, 300, 76, 22); g.fill(); g.fillStyle = '#e9f6ff'; g.fillText(p[1], x0 + 270, fy + 50);
+        XR.btns.push({ x: x0, y: fy, w: 300, h: 76, fn: p[2] });
+      });
+      g.direction = 'ltr'; g.textAlign = 'center'; g.fillStyle = '#a7adb5'; g.fillText((XR.page + 1) + ' / ' + pages, PW / 2 + 20, fy - 14); g.textAlign = 'right'; g.direction = 'rtl';
+    }
+    g.fillStyle = 'rgba(255,255,255,0.08)'; rr(g, 30, fy, 280, 76, 22); g.fill(); g.fillStyle = '#c8ccd2'; g.fillText('לסדר את המקום', 290, fy + 50);
+    XR.btns.push({ x: 30, y: fy, w: 280, h: 76, fn: function () { recenter(); } });
     XR.ptex.needsUpdate = true;
+    if (XR.hover) setHover(XR.btns.filter(function (b) { return b.el ? b.el === XR.hover.el : b.fn && XR.hover.fn && b.x === XR.hover.x; })[0] || null);
   }
+  function setHover(b) {
+    XR.hover = b;
+    if (!b) { XR.hl.visible = false; return; }
+    XR.hl.visible = true;
+    XR.hl.position.set((b.x + b.w / 2) / PW * PANEL_W - PANEL_W / 2, PANEL_H / 2 - (b.y + b.h / 2) / PH * PANEL_H, 0.002);
+    XR.hl.scale.set(b.w / PW * PANEL_W, b.h / PH * PANEL_H, 1);
+  }
+  function drawTele() {
+    var el = document.getElementById('tele'), t = el ? [].map.call(el.children, txt).join('    ') : '';
+    if (t === XR.teleTxt) return; XR.teleTxt = t;
+    var g = XR.teleCtx; g.clearRect(0, 0, 768, 160); g.fillStyle = 'rgba(17,19,23,0.85)'; rr(g, 0, 0, 768, 160, 30); g.fill();
+    g.fillStyle = '#f3f1ec'; g.font = '800 52px Heebo, Arial'; g.textAlign = 'center'; g.direction = 'ltr'; g.fillText(t || 'טיסת ניסיון', 384, 98);
+    XR.teleTex.needsUpdate = true;
+  }
+
+  // ---------- מיקום השחקן והתפריט ----------
+  function headWorld(out) { renderer.xr.getCamera().getWorldPosition(out); return out; }
+  function headYawWorld() { var c = renderer.xr.getCamera(); c.getWorldQuaternion(q1); v3.set(0, 0, -1).applyQuaternion(q1); return Math.atan2(-v3.x, -v3.z); }
+  function recenter() {
+    if (!XR.on) return;
+    var tz = mode === 'field' ? 6 : 0.06;
+    var hl = XR.rig.worldToLocal(headWorld(v1).clone());
+    var yawL = headYawWorld() - XR.rig.rotation.y;
+    var seat = hl.y > 0.5 && hl.y < 1.4 ? Math.min(0.45, 1.6 - hl.y) : 0;
+    XR.rig.rotation.set(0, -yawL, 0);
+    var rot = hl.clone().applyAxisAngle(YAX, -yawL); rot.y = 0;
+    XR.rig.position.set(-rot.x, seat, tz - rot.z);
+    XR.rig.updateMatrixWorld(true);
+    placePanel(mode === 'field' ? 0 : 0.6, hl, yawL);
+  }
+  function placePanel(angle, hl, yawL) {
+    if (!hl) { hl = XR.rig.worldToLocal(headWorld(v1).clone()); yawL = headYawWorld() - XR.rig.rotation.y; }
+    var yaw = yawL + angle, d = 0.66;
+    if (mode === 'field') {
+      XR.tele.position.set(hl.x - Math.sin(yaw) * 0.8, hl.y - 0.42, hl.z - Math.cos(yaw) * 0.8);
+      XR.tele.lookAt(XR.rig.localToWorld(hl.clone())); return;
+    }
+    XR.panel.position.set(hl.x - Math.sin(yaw) * d, hl.y - 0.3, hl.z - Math.cos(yaw) * d);
+    XR.panel.lookAt(XR.rig.localToWorld(hl.clone()));
+    XR.panel.userData.front = Math.abs(angle) < 0.1;
+  }
+
+  // ---------- רטט: עדין, רק ביד שעושה את הפעולה ----------
   function pulse(gp, v, ms) { try { var h = gp && gp.hapticActuators && gp.hapticActuators[0]; if (h && h.pulse) h.pulse(v, ms); } catch (e) { } }
-  function vrPulse(v, ms) { XR.ctrls.forEach(function (c) { pulse(c.gp, v, ms); }); }
+  function vrPulse(v, ms) { var c = XR.drillHand || XR.ctrls.filter(function (c) { return c.side === 'right'; })[0]; if (c) pulse(c.gp, Math.min(v, 0.35), Math.min(ms, 120)); }
+
   function setupXR() {
     renderer.xr.enabled = true;
     XR.rig = new T.Group(); scene.add(XR.rig);
-    makePanel();
+    makePanel(); blobShadow();
+    if (window.MutationObserver) new MutationObserver(function (list) {
+      if (!XR.on) return;
+      for (var i = 0; i < list.length; i++) { var t = list[i].target, e = t.nodeType === 1 ? t : t.parentElement; if (!(e && e.closest && e.closest('#tele'))) { XR.dirty = true; return; } }
+    }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+    var lineGeo = new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3(0, 0, -1)]);
     for (var i = 0; i < 2; i++) (function (i) {
       var ray = renderer.xr.getController(i), grip = renderer.xr.getControllerGrip(i), handJ = renderer.xr.getHand(i);
       XR.rig.add(ray, grip, handJ);
-      var line = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3(0, 0, -1)]), new T.LineBasicMaterial({ color: 0x8fd3ff, transparent: true, opacity: 0.6 }));
-      line.scale.z = 0.6; ray.add(line);
-      var c = { ray: ray, grip: grip, hand: null, line: line, gp: null, side: 'right', prev: {}, joints: null, handJ: handJ };
+      var line = new T.Line(lineGeo, new T.LineBasicMaterial({ color: 0x8fd3ff, transparent: true, opacity: 0.85, toneMapped: false }));
+      line.visible = false; ray.add(line);
+      var c = { ray: ray, grip: grip, hand: null, drill: null, drillK: 0, line: line, gp: null, side: 'right', prev: {}, handJ: handJ, sel: false, aim: false };
+      ray.addEventListener('selectstart', function () { c.sel = true; });
       grip.addEventListener('connected', function (e) {
         var src = e.data; c.gp = src.gamepad; c.side = src.handedness || 'right';
         if (src.hand) { c.tracked = true; return; }
-        c.hand = makeHand(c.side === 'left'); grip.add(c.hand);
-        if (c.side === 'right') { XR.drill = makeDrill(); XR.drill.position.set(-0.03, 0.0, 0.035); grip.add(XR.drill); c.drill = XR.drill; }
+        c.tracked = false;
+        c.hand = makeHand(c.side === 'left'); grip.add(c.hand); if (XR.liteOn) liteify(c.hand);
+        if (c.side === 'right') { c.drill = makeDrill(); c.drill.position.set(-0.03, 0.0, 0.035); c.drill.visible = false; c.drill.scale.setScalar(0.001); grip.add(c.drill); }
       });
-      grip.addEventListener('disconnected', function () { if (c.hand) grip.remove(c.hand); if (c.drill) grip.remove(c.drill); c.hand = c.drill = null; c.gp = null; });
+      grip.addEventListener('disconnected', function () { if (c.hand) grip.remove(c.hand); if (c.drill) grip.remove(c.drill); c.hand = c.drill = null; c.gp = null; if (XR.drillHand === c) XR.drillHand = null; });
       handJ.addEventListener('connected', function (e) { if (!e.data.hand) return; c.tracked = true; c.gp = e.data.gamepad; c.side = e.data.handedness; });
       XR.ctrls.push(c);
     })(i);
     renderer.xr.addEventListener('sessionstart', function () {
       XR.on = true; controls.enabled = false; camera.clearViewOffset();
-      XR.rig.position.set(0, 0, 0); XR.panel.visible = true; XR.guide.visible = true; setTimeout(function () { XR.guide.visible = false; }, 12000);
+      XR.saved = { p: camera.position.clone(), t: controls.target.clone() };
+      XR.rig.position.set(0, 0, 0); XR.rig.rotation.set(0, 0, 0); XR.rig.add(camera);
+      XR.frames = 0; XR.needRecenter = true; XR.dirty = true;
+      if (turnM) turnM.position.z = benchZ();
+      setLite(true); skyCube(); precompile();
       if (drone && mode === 'shop') placeDroneOnBench();
-      drawPanel();
+      if (mode === 'field') { sky.visible = false; scene.background = XR.skyTex; }
+      XR.panel.visible = mode === 'shop'; XR.guide.visible = true; XR.guideT = tNow + 10;
     });
-    renderer.xr.addEventListener('sessionend', function () { XR.on = false; controls.enabled = true; XR.panel.visible = false; XR.guide.visible = false; resize(); });
+    renderer.xr.addEventListener('sessionend', function () {
+      XR.on = false; controls.enabled = true; XR.panel.visible = false; XR.tele.visible = false; XR.guide.visible = false;
+      XR.rig.remove(camera); XR.rig.position.set(0, 0, 0); XR.rig.rotation.set(0, 0, 0);
+      setLite(false); sky.visible = true; if (mode === 'field') scene.background = null;
+      if (turnM) turnM.position.z = benchZ();
+      if (drone && mode === 'shop') placeDroneOnBench();
+      if (XR.saved) { camera.position.copy(XR.saved.p); controls.target.copy(XR.saved.t); controls.update(); }
+      XR.grab = null; resize();
+    });
     // כפתור כניסה
     if (navigator.xr && navigator.xr.isSessionSupported) {
       navigator.xr.isSessionSupported('immersive-vr').then(function (ok) {
@@ -1434,63 +1669,84 @@ var W3 = (function () {
       }).catch(function () { window.__vrUnavailable && window.__vrUnavailable(); });
     } else setTimeout(function () { window.__vrUnavailable && window.__vrUnavailable(); }, 0);
   }
-  var tmpM = new T.Matrix4(), tmpV = new T.Vector3(), tmpQ = new T.Quaternion();
+
   function updateXR(dt) {
     if (!XR.on) return;
-    if (tNow - XR.lastCollect > 0.35) { XR.lastCollect = tNow; drawPanel(); }
-    var panelHit = null;
+    XR.frames++;
+    if (XR.needRecenter && XR.frames > 4) { XR.needRecenter = false; recenter(); }
+    if (XR.guide.visible && XR.guideT && tNow > XR.guideT) { XR.guide.visible = false; XR.guideT = 0; }
+    var inField = mode === 'field';
+    XR.panel.visible = XR.panel.visible && !inField; XR.tele.visible = inField;
+    if (inField) { if (tNow - XR.teleT > 0.25) { XR.teleT = tNow; drawTele(); } }
+    else if (XR.dirty && tNow - XR.lastDraw > 0.12) drawPanel();
+    var anyHit = null, loose = screwSprites.length > 0 && !!drone;
+    if (drone) drone.getWorldPosition(v2);
     XR.ctrls.forEach(function (c) {
-      var gp = c.gp; if (!gp) return;
-      var b = gp.buttons || [], ax = gp.axes || [];
+      var gp = c.gp, b = (gp && gp.buttons) || [], ax = (gp && gp.axes) || [];
       var trig = b[0] ? b[0].value : 0, sq = b[1] ? b[1].value : 0;
-      var pressed = function (k) { return b[k] && b[k].pressed; }, edge = function (k) { var p = pressed(k), was = c.prev[k]; c.prev[k] = p; return p && !was; };
-      if (c.hand) curlHand(c.hand, c.drill ? Math.max(0.35, trig) : trig, c.drill ? 1 : sq, c.drill || sq > 0.5);
-      // קרן לתפריט
-      tmpM.identity().extractRotation(c.ray.matrixWorld);
-      raycaster.ray.origin.setFromMatrixPosition(c.ray.matrixWorld); raycaster.ray.direction.set(0, 0, -1).applyMatrix4(tmpM);
-      var hit = XR.panel.visible ? raycaster.intersectObject(XR.panel)[0] : null;
-      c.line.scale.z = hit ? hit.distance : 0.6; c.line.visible = !c.drill || !!hit;
-      if (hit) {
-        var px = hit.uv.x * 1024, py = (1 - hit.uv.y) * 1024, hb = null;
-        XR.btns.forEach(function (bt) { if (px >= bt.x && px <= bt.x + bt.w && py >= bt.y && py <= bt.y + bt.h) hb = bt; });
-        if (hb && (!XR.hover || XR.hover.el !== hb.el || XR.hover.fn !== hb.fn)) { XR.hover = hb; pulse(gp, 0.15, 15); drawPanel(); }
-        panelHit = c;
-        if (edge(0) && hb) { pulse(gp, 0.5, 40); if (hb.fn) hb.fn(); else hb.el.click(); setTimeout(drawPanel, 80); }
-      } else {
-        var e0 = edge(0);
-        // מברגה
-        if (c.drill && screwSprites.length) {
-          var tip = c.drill.userData.tip.getWorldPosition(tmpV), best = null, bd = 0.07;
-          screwSprites.forEach(function (sp) { var w = sp.getWorldPosition(new T.Vector3()); var d = w.distanceTo(tip); if (d < bd) { bd = d; best = sp; } });
-          screwSprites.forEach(function (sp) { sp.scale.setScalar((sp === best ? 0.06 : 0.035) / (drone.userData.benchScale || 1)); });
-          if (best && best !== XR.screwHot) { XR.screwHot = best; pulse(gp, 0.25, 25); }
-          if (!best) XR.screwHot = null;
-          if (e0 && best && onScrewPick) onScrewPick(best.userData.group);
-        }
-        if (c.drill) { c.drill.userData.chuck.rotation.z += trig * dt * 60; c.drill.userData.bit.rotation.z += trig * dt * 60; if (trig > 0.2) pulse(gp, trig * 0.3, 30); }
+      var edge = function (k) { var p = !!(b[k] && b[k].pressed), was = c.prev[k]; c.prev[k] = p; return p && !was; };
+      var press = c.sel; c.sel = false;
+      // קרן לתפריט: מופיעה רק כשמכוונים אל התפריט
+      var hit = null;
+      if (XR.panel.visible && !inField) {
+        m1.identity().extractRotation(c.ray.matrixWorld);
+        raycaster.ray.origin.setFromMatrixPosition(c.ray.matrixWorld); raycaster.ray.direction.set(0, 0, -1).applyMatrix4(m1);
+        hit = raycaster.intersectObject(XR.pmesh, false)[0] || null;
+        if (hit && hit.distance > 2.5) hit = null;
       }
-      // לתפוס ולסובב את הרחפן
-      if (!c.drill && drone) {
-        var gp2 = c.grip.getWorldPosition(new T.Vector3()), dp = drone.getWorldPosition(new T.Vector3());
-        if (sq > 0.6 && !XR.grab && gp2.distanceTo(dp) < 0.35) { XR.grab = { c: c, q0: c.grip.getWorldQuaternion(new T.Quaternion()).invert(), r0: drone.quaternion.clone() }; pulse(gp, 0.6, 60); }
-        if (XR.grab && XR.grab.c === c) {
-          if (sq < 0.3) XR.grab = null;
-          else { var qn = c.grip.getWorldQuaternion(new T.Quaternion()).multiply(XR.grab.q0); drone.quaternion.copy(qn.multiply(XR.grab.r0)); }
-        }
+      c.aim = !!hit; c.line.visible = !!hit; if (hit) c.line.scale.z = hit.distance;
+      if (hit) {
+        anyHit = c;
+        XR.cursor.visible = true; XR.cursor.position.copy(XR.panel.worldToLocal(hit.point.clone())); XR.cursor.position.z = 0.004;
+        var px = hit.uv.x * PW, py = (1 - hit.uv.y) * PH, hb = null;
+        for (var i = 0; i < XR.btns.length; i++) { var bt = XR.btns[i]; if (px >= bt.x && px <= bt.x + bt.w && py >= bt.y && py <= bt.y + bt.h) hb = bt; }
+        if (hb !== XR.hover) { setHover(hb); if (hb) pulse(gp, 0.08, 12); }
+        if (press && hb) { pulse(gp, 0.3, 25); if (hb.fn) hb.fn(); else if (hb.el) hb.el.click(); XR.dirty = true; }
+      }
+      // מברגה: מופיעה ביד ימין רק כשיש ברגים רופפים והיד קרובה לרחפן
+      if (c.drill) {
+        var gpos = c.grip.getWorldPosition(v1);
+        var near = loose && !c.aim && gpos.distanceTo(v2) < Math.max(0.42, (drone.userData.radius || 0.2) * 1.6);
+        c.drillK += ((near ? 1 : 0) - c.drillK) * Math.min(1, dt * 10);
+        c.drill.visible = c.drillK > 0.03; c.drill.scale.setScalar(Math.max(0.001, c.drillK));
+        if (near) XR.drillHand = c;
+      }
+      var holding = c.drill && c.drill.visible;
+      if (c.hand) { if (c.aim) curlHand(c.hand, 0, 1, true); else if (holding) curlHand(c.hand, Math.max(0.35, trig), 1, true); else curlHand(c.hand, trig, sq, sq > 0.5); }
+      if (holding && c.drillK > 0.8) {
+        var tip = c.drill.userData.tip.getWorldPosition(v3), best = null, bd = 0.1;
+        for (var s = 0; s < screwSprites.length; s++) { var sp = screwSprites[s], d = sp.getWorldPosition(v1).distanceTo(tip); if (d < bd) { bd = d; best = sp; } }
+        for (var s2 = 0; s2 < screwSprites.length; s2++) { var sp2 = screwSprites[s2], hot = sp2 === best; sp2.scale.setScalar((hot ? 0.055 : 0.035) / (drone.userData.benchScale || 1)); sp2.material.color.setHex(hot ? 0x7dff9a : 0xffffff); }
+        if (best !== XR.screwHot) { XR.screwHot = best; if (best) pulse(gp, 0.15, 18); }
+        if ((press || edge(0)) && best && onScrewPick) onScrewPick(best.userData.group);
+        var spinning = trig > 0.1 || tightenQ.length > 0;
+        if (spinning) { c.drill.userData.chuck.rotation.z += dt * 40; c.drill.userData.bit.rotation.z += dt * 40; }
+      } else if (c.drill) edge(0);
+      // לתפוס ולסובב את הרחפן ביד בלי מברגה
+      if (!holding && drone && !c.aim) {
+        var gp2 = c.grip.getWorldPosition(v1);
+        if (sq > 0.6 && !XR.grab && gp2.distanceTo(v2) < 0.32) { XR.grab = { c: c, q0: c.grip.getWorldQuaternion(new T.Quaternion()).invert(), r0: drone.quaternion.clone() }; pulse(gp, 0.2, 30); }
+      }
+      if (XR.grab && XR.grab.c === c) {
+        if (sq < 0.3) XR.grab = null;
+        else { c.grip.getWorldQuaternion(q1).multiply(XR.grab.q0); drone.quaternion.copy(q1.multiply(XR.grab.r0)); }
       }
       var sx = ax.length > 2 ? ax[2] : ax[0] || 0;
-      if (drone && Math.abs(sx) > 0.2 && !XR.grab) drone.rotation.y -= sx * dt * 2;
-      if (edge(4)) XR.panel.visible = !XR.panel.visible;
-      if (edge(5)) XR.guide.visible = !XR.guide.visible;
+      if (drone && !inField && Math.abs(sx) > 0.25 && !XR.grab) drone.rotation.y -= sx * dt * 1.6;
+      if (edge(4)) { if (XR.panel.visible && XR.panel.userData.front) XR.panel.visible = false; else { placePanel(0); XR.panel.visible = !inField; XR.dirty = true; } }
+      if (edge(5)) { XR.guide.visible = !XR.guide.visible; XR.guideT = 0; }
     });
-    if (!panelHit && XR.hover) { XR.hover = null; drawPanel(); }
-    // ידיים במעקב (בלי בקרים)
+    if (!anyHit) { XR.cursor.visible = false; if (XR.hover) setHover(null); }
+    if (!loose && XR.screwHot) XR.screwHot = null;
+    // ידיים במעקב (בלי בקרים): כדורים פשוטים
     XR.ctrls.forEach(function (c) {
       if (!c.tracked || !c.handJ.joints) return;
-      if (!c.jm) { c.jm = {}; }
+      if (!c.jm) c.jm = {};
+      if (!XR.jointGeo) XR.jointGeo = new T.SphereGeometry(1, 8, 6);
+      if (!skinM) skinM = new T.MeshStandardMaterial({ color: 0xb87656, roughness: 0.62 });
       Object.keys(c.handJ.joints).forEach(function (k) {
         var j = c.handJ.joints[k]; if (!j) return;
-        if (!c.jm[k]) { c.jm[k] = new T.Mesh(new T.SphereGeometry(1, 12, 10), skinM || (skinM = new T.MeshPhysicalMaterial({ color: 0xd9a07f, roughness: 0.55 }))); j.add(c.jm[k]); }
+        if (!c.jm[k]) { c.jm[k] = new T.Mesh(XR.jointGeo, skinM); j.add(c.jm[k]); }
         var r = j.jointRadius || 0.008; c.jm[k].scale.setScalar(r * 1.15); c.jm[k].visible = j.visible;
       });
     });
@@ -1498,13 +1754,13 @@ var W3 = (function () {
 
   return {
     init: init, vrPulse: function (v, ms) { vrPulse(v, ms); },
-    vrKit: function () { return { makeHand: makeHand, makeDrill: makeDrill, curlHand: curlHand, drawPanel: drawPanel, XR: XR, scene: scene, T: T }; },
+    vrKit: function () { return { makeHand: makeHand, makeDrill: makeDrill, curlHand: curlHand, drawPanel: drawPanel, collectUI: collectUI, setLite: setLite, precompile: precompile, skyCube: skyCube, recenter: recenter, update: updateXR, XR: XR, scene: scene, T: T }; },
     handDrill: function () { var g = new T.Group(), h = makeHand(false); curlHand(h, 0.5, 1, true); g.add(h); var d = makeDrill(); g.add(d); g.userData.drill = d; scene.add(g); return g; }, setDrone: setDrone, frameBench: frameBench, focusPoint: focusPoint, showProbes: showProbes,
     setMeter: setMeter, startFlight: startFlight, endFlight: endFlight, smokeAt: smokeAt, sparkAt: sparkAt,
     motorWorld: motorWorld, tweenCam: tweenCam,
     setSpin: function (arr) { spinTarget = arr.slice(); }, setTwitch: function (arr) { twitch = arr.slice(); },
     setDirs: function (arr) { spinDir = arr.slice(); }, onPick: function (f) { onPick = f; },
-    benchCenter: function () { return new T.Vector3(0, 0.95, -0.75); },
+    benchCenter: function () { return new T.Vector3(0, 0.95, benchZ()); },
     resize: function () { resize(); }, tighten: tighten, showScrewSpots: showScrewSpots, focusScrew: focusScrew,
     onScrewPick: function (f) { onScrewPick = f; }, onScrewTick: function (f) { onScrewTick = f; }, getDrone: function () { return drone; }, camera: function () { return camera; }, controls: function () { return controls; },
     setManual: function (v) { manual = v; }, setCamFree: function (v) { camFree = v; }, cancelCam: function () { camAnim = null; }, scene: function () { return scene; }, step: function (dt) { tick(dt); }, renderer: function () { return renderer; },
@@ -1683,7 +1939,7 @@ var W3 = (function () {
       S.fast[group] = true; drilling = false; tone(2200, 0.05, 'square', 0.05);
       var left = looseGroups().length;
       if (!left) toast('כל הברגים מהודקים');
-      W3.vrPulse && W3.vrPulse(0.8, 60);
+      W3.vrPulse && W3.vrPulse(0.3, 50);
       renderBuild(true);
     });
   }
@@ -2129,7 +2385,7 @@ var W3 = (function () {
   function boot(data) {
     load(data);
     W3.init($('#stage'));
-    W3.onScrewTick(function (ev) { if (ev === 'start') { drillSound(true); W3.vrPulse && W3.vrPulse(0.5, 300); } });
+    W3.onScrewTick(function (ev) { if (ev === 'start') { drillSound(true); W3.vrPulse && W3.vrPulse(0.22, 110); } });
     $('#loading').hidden = true;
     renderBoard();
     if (!S.intro) {
