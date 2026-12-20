@@ -1,5 +1,5 @@
 // שומר את המשחק ואת מנוע התלת־ממד כדי שיעבוד גם בלי אינטרנט
-const CACHE = 'drone-workshop-v3';
+const CACHE = 'drone-workshop-v4';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 const CDN = [
   'https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js',

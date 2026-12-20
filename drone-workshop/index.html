@@ -564,32 +564,59 @@ var W3 = (function () {
   }
 
   // ---------- איחוד רשתות סטטיות: פחות קריאות ציור ----------
-  function mergeStatic(group, skip) {
+  function mergeParts(parts, withColor, withSkin) { // parts: [{geo, m, c (Color), bi}]
+    var pos = [], nor = [], uv = [], col = [], si = [], sw = [];
+    parts.forEach(function (it) {
+      var g = it.geo.index ? it.geo.toNonIndexed() : it.geo.clone(); g.applyMatrix4(it.m);
+      var pa = g.attributes.position.array, na = g.attributes.normal && g.attributes.normal.array, ua = g.attributes.uv && g.attributes.uv.array, n = pa.length / 3;
+      if (it.m.determinant() < 0) for (var t = 0; t < pa.length; t += 9) for (var c = 0; c < 3; c++) {
+        var x = pa[t + 3 + c]; pa[t + 3 + c] = pa[t + 6 + c]; pa[t + 6 + c] = x;
+        if (na) { x = na[t + 3 + c]; na[t + 3 + c] = na[t + 6 + c]; na[t + 6 + c] = x; }
+        if (ua && c < 2) { var j = t / 3 * 2; x = ua[j + 2 + c]; ua[j + 2 + c] = ua[j + 4 + c]; ua[j + 4 + c] = x; }
+      }
+      for (var i = 0; i < pa.length; i++) pos.push(pa[i]);
+      if (na) for (i = 0; i < na.length; i++) nor.push(na[i]); else for (i = 0; i < n; i++) nor.push(0, 1, 0);
+      if (ua) for (i = 0; i < ua.length; i++) uv.push(ua[i]); else for (i = 0; i < n; i++) uv.push(0, 0);
+      if (withColor) for (i = 0; i < n; i++) col.push(it.c.r, it.c.g, it.c.b);
+      if (withSkin) for (i = 0; i < n; i++) { si.push(it.bi, 0, 0, 0); sw.push(1, 0, 0, 0); }
+      g.dispose();
+    });
+    var out = new T.BufferGeometry();
+    out.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); out.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    if (withColor) out.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+    if (withSkin) { out.setAttribute('skinIndex', new T.Uint16BufferAttribute(si, 4)); out.setAttribute('skinWeight', new T.Float32BufferAttribute(sw, 4)); }
+    out.computeBoundingSphere(); return out;
+  }
+  // איחוד רשתות סטטיות: חומרים דומים מתאחדים לרשת אחת עם צבע לכל קודקוד (פחות קריאות ציור)
+  function matKey(m, loose) {
+    if (!m || m.isShaderMaterial || m.isSpriteMaterial || m.isLineBasicMaterial || m.vertexColors) return null;
+    if (m.emissive && m.emissiveIntensity > 0 && m.emissive.r + m.emissive.g + m.emissive.b > 0) return null;
+    if (loose && !m.isMeshBasicMaterial) return 'L|' + (m.map ? m.map.uuid : '') + '|' + (m.transparent ? 't' + m.opacity : '') + '|' + m.side;
+    if (m.isMeshBasicMaterial) return 'B|' + (m.map ? m.map.uuid : '') + '|' + m.transparent + '|' + m.opacity + '|' + m.side;
+    return 'S|' + (m.map ? m.map.uuid : '') + '|' + (m.transparent ? 't' + m.opacity : '') + '|' + m.side + '|' + (m.metalness > 0.5 ? 'M' : 'D') + '|' + Math.round((m.roughness || 0) * 3) + '|' + (m.envMapIntensity === undefined ? 1 : m.envMapIntensity).toFixed(1) + '|' + !!m.flatShading + '|' + !!m.isMeshPhysicalMaterial;
+  }
+  function mergeStatic(group, skip, loose) {
     group.updateMatrixWorld(true);
-    var inv = new T.Matrix4().copy(group.matrixWorld).invert(), byMat = {}, victims = [];
+    var inv = new T.Matrix4().copy(group.matrixWorld).invert(), byKey = {}, victims = [];
     group.traverse(function (o) {
-      if (!o.isMesh || o.isSprite || !o.geometry || Array.isArray(o.material)) return;
+      if (!o.isMesh || o.isSkinnedMesh || !o.geometry || Array.isArray(o.material)) return;
       for (var p = o; p && p !== group; p = p.parent) if (skip.indexOf(p) >= 0) return;
-      if (o.material.isShaderMaterial) return;
-      var k = o.material.uuid, e = byMat[k] || (byMat[k] = { mat: o.material, items: [], cast: false, recv: false });
-      e.items.push({ geo: o.geometry, m: new T.Matrix4().multiplyMatrices(inv, o.matrixWorld) }); e.cast = e.cast || o.castShadow; e.recv = e.recv || o.receiveShadow; victims.push(o);
+      var k = matKey(o.material, loose); if (!k) return;
+      var e = byKey[k] || (byKey[k] = { mats: [], parts: [], cast: false, recv: false });
+      e.parts.push({ geo: o.geometry, m: new T.Matrix4().multiplyMatrices(inv, o.matrixWorld), c: o.material.color ? o.material.color.clone() : new T.Color(1, 1, 1) });
+      e.mats.push(o.material); e.cast = e.cast || o.castShadow; e.recv = e.recv || o.receiveShadow; victims.push(o);
     });
     victims.forEach(function (o) { o.parent.remove(o); });
-    Object.keys(byMat).forEach(function (k) {
-      var e = byMat[k], pos = [], nor = [], uv = [];
-      e.items.forEach(function (it) {
-        var g = it.geo.index ? it.geo.toNonIndexed() : it.geo.clone(); g.applyMatrix4(it.m);
-        if (it.m.determinant() < 0) { var pa = g.attributes.position.array, na = g.attributes.normal && g.attributes.normal.array, ua = g.attributes.uv && g.attributes.uv.array; for (var t = 0; t < pa.length; t += 9) { for (var c = 0; c < 3; c++) { var x = pa[t + 3 + c]; pa[t + 3 + c] = pa[t + 6 + c]; pa[t + 6 + c] = x; if (na) { x = na[t + 3 + c]; na[t + 3 + c] = na[t + 6 + c]; na[t + 6 + c] = x; } } if (ua) { var j = t / 3 * 2; for (var c2 = 0; c2 < 2; c2++) { var y = ua[j + 2 + c2]; ua[j + 2 + c2] = ua[j + 4 + c2]; ua[j + 4 + c2] = y; } } } }
-        var pa2 = g.attributes.position.array, n = pa2.length / 3;
-        for (var i = 0; i < pa2.length; i++) pos.push(pa2[i]);
-        if (g.attributes.normal) { var na2 = g.attributes.normal.array; for (i = 0; i < na2.length; i++) nor.push(na2[i]); } else for (i = 0; i < n; i++) nor.push(0, 1, 0);
-        if (g.attributes.uv) { var ua2 = g.attributes.uv.array; for (i = 0; i < ua2.length; i++) uv.push(ua2[i]); } else for (i = 0; i < n * 2; i++) uv.push(0);
-        g.dispose();
-      });
-      var out = new T.BufferGeometry();
-      out.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); out.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); out.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
-      out.computeBoundingSphere();
-      var mesh = new T.Mesh(out, e.mat); mesh.castShadow = e.cast; mesh.receiveShadow = e.recv; group.add(mesh);
+    Object.keys(byKey).forEach(function (k) {
+      var e = byKey[k], m0 = e.mats[0], mat;
+      var same = e.mats.every(function (m) { return m === m0; });
+      if (same) mat = m0;
+      else {
+        mat = loose && m0.roughness !== undefined ? new T.MeshStandardMaterial({ map: m0.map, transparent: m0.transparent, opacity: m0.opacity, side: m0.side, envMapIntensity: m0.envMapIntensity }) : m0.clone();
+        mat.vertexColors = true; if (mat.color) mat.color.setRGB(1, 1, 1);
+        if (mat.roughness !== undefined) { mat.roughness = e.mats.reduce(function (a, m) { return a + m.roughness; }, 0) / e.mats.length; mat.metalness = e.mats.reduce(function (a, m) { return a + m.metalness; }, 0) / e.mats.length; }
+      }
+      var mesh = new T.Mesh(mergeParts(e.parts, !same), mat); mesh.castShadow = e.cast; mesh.receiveShadow = e.recv; group.add(mesh);
     });
   }
 
@@ -671,7 +698,7 @@ var W3 = (function () {
     var rim = new T.PointLight(0x7fb6ff, 4, 4, 2); rim.position.set(1.4, 1.6, -1.9); shopG.add(rim);
     var warm = new T.PointLight(0xff8a3d, 2.5, 3, 2); warm.position.set(1.2, 1.15, -1.0); shopG.add(warm);
     LIGHTS = { hemi: hemi, key: key, fill: fill, rim: rim, warm: warm };
-    mergeStatic(shopG, [mm, turn]);
+    mergeStatic(shopG, [mm, turn]); mergeStatic(mm, []);
   }
 
   function buildMultimeter() {
@@ -880,11 +907,11 @@ var W3 = (function () {
         var pm = col ? new T.MeshPhysicalMaterial({ color: col, roughness: 0.3, metalness: 0, transparent: true, opacity: 0.96, clearcoat: 0.3, envMapIntensity: 0.35, side: T.DoubleSide })
           : new T.MeshPhysicalMaterial({ map: TX.carbon, color: 0xffffff, roughness: 0.3, clearcoat: 1, side: T.DoubleSide });
         var pg = new T.Group();
-        var blades = new T.Mesh(bladeGeo(R, R * (p.blades === 3 ? 0.26 : 0.2), p.blades, !col), pm);
+        var bg0 = bladeGeo(R, R * (p.blades === 3 ? 0.26 : 0.2), p.blades, !col);
+        var blades = new T.Mesh(mergeParts([{ geo: bg0, m: new T.Matrix4() }, { geo: new T.CylinderGeometry(R * 0.12, R * 0.14, R * 0.12, 20), m: new T.Matrix4() }]), pm); bg0.dispose();
         if (k % 2) blades.scale.z = -1;
-        var hub = new T.Mesh(new T.CylinderGeometry(R * 0.12, R * 0.14, R * 0.12, 20), pm);
         var nut = new T.Mesh(new T.CylinderGeometry(R * 0.06, R * 0.07, R * 0.08, 6), M.alu); nut.position.y = R * 0.08;
-        pg.add(blades, hub, nut);
+        pg.add(blades, nut);
         var blurM = new T.MeshBasicMaterial({ color: col || 0x222222, transparent: true, opacity: 0, depthWrite: false, side: T.DoubleSide });
         var blur = new T.Mesh(new T.RingGeometry(R * 0.15, R, 48), blurM); blur.rotation.x = -Math.PI / 2; pg.add(blur);
         pg.position.y = mg.userData.ht + 0.002; mg.add(pg);
@@ -988,8 +1015,17 @@ var W3 = (function () {
     }
     g.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     var skip = g.userData.motors.concat(g.userData.props); if (g.userData.batt) skip.push(g.userData.batt);
-    Object.keys(g.userData.screws).forEach(function (k) { if (spec.fast && !spec.fast[k]) skip.push.apply(skip, g.userData.screws[k]); });
-    try { mergeStatic(g, skip); } catch (e) { }
+    try {
+      Object.keys(g.userData.screws).forEach(function (k) {
+        var arr = g.userData.screws[k]; if (!(spec.fast && !spec.fast[k])) return;
+        if (!arr.length || arr[0].userData.strap || arr[0].geometry !== screwGeo) { skip.push.apply(skip, arr); return; }
+        var off = arr[0].userData.looseY - arr[0].userData.tightY, sg = new T.Group(); sg.position.y = off; g.add(sg);
+        arr.forEach(function (m) { m.position.y = m.userData.tightY; m.rotation.z = 0; g.remove(m); sg.add(m); });
+        mergeStatic(sg, [], true); sg.userData = { tightY: 0, looseY: off, group: true }; g.userData.screws[k] = [sg]; skip.push(sg);
+      });
+      g.userData.motors.forEach(function (mg) { var sk = []; if (mg.userData.spin) sk.push(mg.userData.spin); g.userData.props.forEach(function (pg) { if (pg && pg.parent === mg) sk.push(pg); }); mergeStatic(mg, sk, true); });
+      mergeStatic(g, skip, true);
+    } catch (e) { console.warn(e); }
     var bbox = new T.Box3().setFromObject(g); g.userData.bottom = bbox.min.y; g.userData.radius = Math.max(bbox.max.x - bbox.min.x, bbox.max.z - bbox.min.z) / 2;
     return g;
   }
@@ -1002,7 +1038,7 @@ var W3 = (function () {
     droneSpec = spec; ledMats = [];
     drone = buildDrone(spec);
     // על השולחן: מתאימים גודל לשדה הראייה
-    placeDroneOnBench(); envFor(drone, 0.55); if (XR.liteOn) liteify(drone);
+    placeDroneOnBench(); envFor(drone, 0.55); if (XR.liteOn) { liteify(drone); if (XR.q >= 2) lambertify(drone, true); }
     spinTarget = [0, 0, 0, 0]; spin = [0, 0, 0, 0];
     if (opts.cracked != null && drone.userData.props[opts.cracked]) markCrack(opts.cracked);
     if (opts.puffy && drone.userData.batt) drone.userData.batt.scale.y = 1.22;
@@ -1063,7 +1099,7 @@ var W3 = (function () {
   var tightenQ = [], screwSprites = [], onScrewPick = null, onScrewTick = null;
   function tighten(group, done) {
     if (!drone || !drone.userData.screws[group]) { done && done(); return; }
-    drone.userData.screws[group].forEach(function (m, i) { tightenQ.push({ m: m, s: null, delay: i * 0.38, d: 0.34, last: i === drone.userData.screws[group].length - 1 ? done : null, group: group }); });
+    drone.userData.screws[group].forEach(function (m, i) { tightenQ.push({ m: m, s: null, delay: i * 0.38, d: m.userData.group ? 1.1 : 0.34, last: i === drone.userData.screws[group].length - 1 ? done : null, group: group }); });
   }
   function updateTighten(dt) {
     for (var i = tightenQ.length - 1; i >= 0; i--) {
@@ -1071,6 +1107,7 @@ var W3 = (function () {
       if (q.s === null) { q.s = 0; onScrewTick && onScrewTick('start', q.group); }
       q.s += dt / q.d; var k = Math.min(1, q.s), m = q.m, u = m.userData;
       if (u.strap) { m.position.y = u.looseY + (u.tightY - u.looseY) * k; m.scale.set(1.1 - 0.1 * k, 0.3 + 0.74 * k, 1); }
+      else if (u.group) { m.position.y = u.looseY + (u.tightY - u.looseY) * k; }
       else { m.position.y = u.looseY + (u.tightY - u.looseY) * k; m.rotation.y += dt * 40; m.rotation.z = 0.25 * (1 - k); }
       if (k >= 1) { tightenQ.splice(i, 1); onScrewTick && onScrewTick('end', q.group); q.last && q.last(); }
     }
@@ -1206,7 +1243,7 @@ var W3 = (function () {
         if (pg) {
           pg.rotation.y += w * dt;
           var bl = Math.min(1, Math.abs(spin[i]) * 2.2);
-          pg.userData.blur.material.opacity = bl * 0.35;
+          pg.userData.blur.material.opacity = bl * 0.35; pg.userData.blur.visible = bl > 0.01;
           pg.userData.blades.material.opacity = pg.userData.blades.material.transparent ? 0.96 * (1 - bl * 0.75) : 1;
           pg.userData.blades.visible = bl < 0.95 || !pg.userData.blades.material.map;
         }
@@ -1227,10 +1264,12 @@ var W3 = (function () {
     updateXR(dt);
     if (!XR.on) controls.update();
     renderer.render(scene, camera);
+    XR.lastCalls = renderer.info.render.calls; XR.lastTris = renderer.info.render.triangles;
   }
   function loop() {
     if (manual) return;
-    var dt = Math.min(0.05, clock.getDelta());
+    var raw = clock.getDelta(), dt = Math.min(0.05, raw);
+    if (XR.on && raw > 0 && raw < 0.5) { XR.ft = XR.ft ? XR.ft * 0.92 + raw * 1000 * 0.08 : raw * 1000; XR.fps = XR.fps ? XR.fps * 0.92 + 0.08 / raw : 1 / raw; }
     tick(dt);
   }
 
@@ -1295,26 +1334,32 @@ var W3 = (function () {
   var v1 = new T.Vector3(), v2 = new T.Vector3(), v3 = new T.Vector3(), q1 = new T.Quaternion(), m1 = new T.Matrix4(), YAX = new T.Vector3(0, 1, 0);
 
   // ---------- ידיים ומברגה (מעט רשתות, חומר קל) ----------
-  function seg(len, r) { var m = new T.Mesh(new T.CapsuleGeometry(r, len, 3, 10), skinM); m.rotation.x = Math.PI / 2; m.position.z = -len / 2; return m; }
+  // יד אחת = רשת מעוגנת אחת עם עצמות לכל פרק (קריאת ציור אחת במקום 17)
   function makeHand(left) {
     if (!skinM) skinM = new T.MeshStandardMaterial({ color: 0xb87656, roughness: 0.62, envMapIntensity: 0.45 });
-    var hand = new T.Group(), flat = new T.Group(); hand.add(flat);
-    var palm = new T.Mesh(roundedBox(0.075, 0.026, 0.085, 0.012), skinM); palm.position.z = -0.005; flat.add(palm);
+    var sx = left ? -1 : 1, hand = new T.Group(), root = new T.Bone(), bones = [root], parts = [];
+    function bone(parent, x, y, z) { var b = new T.Bone(); b.position.set(x * sx, y, z); parent.add(b); bones.push(b); return b; }
+    function part(b, geo, m) { parts.push({ b: b, geo: geo, m: m }); }
+    function capM(L) { return new T.Matrix4().makeRotationX(Math.PI / 2).setPosition(0, 0, -L / 2); }
+    part(root, roundedBox(0.075, 0.026, 0.085, 0.012), new T.Matrix4().makeTranslation(0, 0, -0.005));
     var fingers = [], defs = [[-0.027, [0.042, 0.026, 0.02], 0.0085], [-0.009, [0.047, 0.029, 0.022], 0.009], [0.009, [0.044, 0.027, 0.021], 0.0085], [0.026, [0.035, 0.021, 0.018], 0.0075]];
     defs.forEach(function (d) {
-      var base = new T.Group(); base.position.set(d[0], 0, -0.047); flat.add(base);
-      var segs = [], parent = base;
-      d[1].forEach(function (L) { var sg = new T.Group(); sg.add(seg(L, d[2])); parent.add(sg); segs.push(sg); var nxt = new T.Group(); nxt.position.z = -L; sg.add(nxt); parent = nxt; });
+      var parent = bone(root, d[0], 0, -0.047), segs = [];
+      d[1].forEach(function (L) { var sgb = bone(parent, 0, 0, 0); part(sgb, new T.CapsuleGeometry(d[2], L, 3, 8), capM(L)); segs.push(sgb); parent = bone(sgb, 0, 0, -L); });
       fingers.push(segs);
     });
-    var tb = new T.Group(); tb.position.set(-0.036, -0.004, 0.012); tb.rotation.y = 0.75; tb.rotation.z = -0.4; flat.add(tb);
-    var t1 = new T.Group(); t1.add(seg(0.035, 0.011)); tb.add(t1); var t2n = new T.Group(); t2n.position.z = -0.035; t1.add(t2n);
-    var t2 = new T.Group(); t2.add(seg(0.028, 0.0095)); t2n.add(t2); var t3n = new T.Group(); t3n.position.z = -0.028; t2.add(t3n);
-    var t3 = new T.Group(); t3.add(seg(0.022, 0.009)); t3n.add(t3);
-    var wrist = new T.Mesh(new T.CylinderGeometry(0.024, 0.028, 0.035, 14), skinM); wrist.rotation.x = Math.PI / 2; wrist.position.z = 0.052; wrist.scale.x = 1.3; flat.add(wrist);
-    if (left) flat.scale.x = -1;
-    flat.rotation.z = left ? Math.PI / 2 : -Math.PI / 2; flat.rotation.x = -0.35; flat.position.set(left ? 0.01 : -0.01, 0, 0.03);
-    hand.userData = { fingers: fingers, thumb: [t1, t2, t3] };
+    var tb = bone(root, -0.036, -0.004, 0.012); tb.rotation.y = 0.75 * sx; tb.rotation.z = -0.4 * sx;
+    var t1 = bone(tb, 0, 0, 0); part(t1, new T.CapsuleGeometry(0.011, 0.035, 3, 8), capM(0.035));
+    var t2 = bone(bone(t1, 0, 0, -0.035), 0, 0, 0); part(t2, new T.CapsuleGeometry(0.0095, 0.028, 3, 8), capM(0.028));
+    var t3 = bone(bone(t2, 0, 0, -0.028), 0, 0, 0); part(t3, new T.CapsuleGeometry(0.009, 0.022, 3, 8), capM(0.022));
+    part(root, new T.CylinderGeometry(0.024, 0.028, 0.035, 14), new T.Matrix4().compose(new T.Vector3(0, 0, 0.052), new T.Quaternion().setFromAxisAngle(new T.Vector3(1, 0, 0), Math.PI / 2), new T.Vector3(1.3, 1, 1)));
+    root.rotation.set(-0.35, 0, left ? Math.PI / 2 : -Math.PI / 2); root.position.set(left ? 0.01 : -0.01, 0, 0.03);
+    root.updateMatrixWorld(true);
+    var geo = mergeParts(parts.map(function (pt) { return { geo: pt.geo, m: new T.Matrix4().multiplyMatrices(pt.b.matrixWorld, pt.m), bi: bones.indexOf(pt.b) }; }), false, true);
+    parts.forEach(function (pt) { pt.geo.dispose(); });
+    var mesh = new T.SkinnedMesh(geo, skinM); mesh.frustumCulled = false; mesh.add(root); mesh.bind(new T.Skeleton(bones));
+    hand.add(mesh);
+    hand.userData = { fingers: fingers, thumb: [t1, t2, t3], mesh: mesh };
     return hand;
   }
   function curlHand(h, trig, grip, thumbDown) {
@@ -1346,6 +1391,7 @@ var W3 = (function () {
     bit.add(hex, tipc); d.add(bit);
     var tip = new T.Object3D(); tip.position.set(0, 0.035, -0.188); d.add(tip);
     d.userData = { tip: tip, chuck: chuck, bit: bit };
+    mergeStatic(d, [chuck, bit], true); mergeStatic(chuck, [], true); mergeStatic(bit, [], true);
     return d;
   }
 
@@ -1434,11 +1480,11 @@ var W3 = (function () {
   function drawGuide(g) {
     g.clearRect(0, 0, 1024, 600); g.fillStyle = 'rgba(16,18,22,0.94)'; rr(g, 0, 0, 1024, 600, 36); g.fill();
     g.direction = 'rtl'; g.textAlign = 'right'; g.fillStyle = '#f3f1ec'; g.font = '900 52px Heebo, Arial'; g.fillText('איך משחקים', 970, 80);
-    var rows = [['הדק', 'ללחוץ על כפתור · להפעיל את המברגה'], ['אחיזה', 'לתפוס ולסובב את הרחפן'], ['ג׳ויסטיק', 'לסובב את הרחפן על השולחן'], ['A או X', 'להביא את התפריט מולך'], ['B או Y', 'להציג או להסתיר את ההסבר']];
+    var rows = [['הדק', 'ללחוץ על כפתור · להפעיל את המברגה'], ['אחיזה', 'לתפוס ולסובב את הרחפן'], ['ג׳ויסטיק', 'לסובב את הרחפן על השולחן'], ['A או X', 'להביא את התפריט מולך'], ['B או Y', 'להציג או להסתיר את ההסבר'], ['לחיצת ג׳ויסטיק', 'מונה FPS על היד השמאלית']];
     rows.forEach(function (r, i) {
-      var y = 150 + i * 80; g.fillStyle = '#ff5a1f'; rr(g, 730, y - 44, 240, 62, 16); g.fill();
-      g.fillStyle = '#1a0b04'; g.font = '800 34px Heebo, Arial'; g.fillText(r[0], 950, y);
-      g.fillStyle = '#f3f1ec'; g.font = '500 34px Heebo, Arial'; g.fillText(r[1], 700, y);
+      var y = 142 + i * 70; g.fillStyle = '#ff5a1f'; rr(g, 700, y - 42, 270, 58, 16); g.fill();
+      g.fillStyle = '#1a0b04'; g.font = '800 31px Heebo, Arial'; g.fillText(r[0], 952, y);
+      g.fillStyle = '#f3f1ec'; g.font = '500 32px Heebo, Arial'; g.fillText(r[1], 670, y);
     });
     g.fillStyle = '#a7adb5'; g.font = '500 28px Heebo, Arial'; g.fillText('המברגה מופיעה ביד ימין כשמקרבים אותה לבורג כחול.', 970, 565);
   }
@@ -1448,6 +1494,7 @@ var W3 = (function () {
     if (!modal.hidden) root = modal; else if (!shop.hidden) root = shop; else { var sh = document.getElementById('sheet'); root = sh && !sh.hidden ? sh.querySelector('section:not([hidden])') : null; }
     var v = { key: '', title: '', lines: [], chips: [], main: [], cards: [], toast: '', toastBad: false, money: txt(document.getElementById('money')), rep: txt(document.getElementById('rep')) };
     var to = document.getElementById('toast'); if (to && /show/.test(to.className)) { v.toast = txt(to); v.toastBad = /bad/.test(to.className); }
+    if (!v.toast && XR.qMsg) v.toast = XR.qMsg;
     if (!root) return v;
     var h2 = root.querySelector('h2'), task = root.querySelector('.task');
     v.title = txt(h2) || txt(task) || '';
@@ -1560,8 +1607,11 @@ var W3 = (function () {
       });
       g.direction = 'ltr'; g.textAlign = 'center'; g.fillStyle = '#a7adb5'; g.fillText((XR.page + 1) + ' / ' + pages, PW / 2 + 20, fy - 14); g.textAlign = 'right'; g.direction = 'rtl';
     }
-    g.fillStyle = 'rgba(255,255,255,0.08)'; rr(g, 30, fy, 280, 76, 22); g.fill(); g.fillStyle = '#c8ccd2'; g.fillText('לסדר את המקום', 290, fy + 50);
-    XR.btns.push({ x: 30, y: fy, w: 280, h: 76, fn: function () { recenter(); } });
+    var fx = pages > 1 ? 30 : PW - 30 - 280;
+    g.fillStyle = 'rgba(255,255,255,0.08)'; rr(g, fx, fy, 280, 76, 22); g.fill(); g.fillStyle = '#c8ccd2'; g.fillText('לסדר את המקום', fx + 260, fy + 50);
+    XR.btns.push({ x: fx, y: fy, w: 280, h: 76, fn: function () { recenter(); } });
+    if (pages <= 1) { g.fillStyle = XR.fpsOn ? 'rgba(125,255,154,0.22)' : 'rgba(255,255,255,0.08)'; rr(g, 30, fy, 220, 76, 22); g.fill(); g.fillStyle = '#c8ccd2'; g.fillText('מונה FPS', 230, fy + 50);
+      XR.btns.push({ x: 30, y: fy, w: 220, h: 76, fn: function () { toggleFps(); } }); }
     XR.ptex.needsUpdate = true;
     if (XR.hover) setHover(XR.btns.filter(function (b) { return b.el ? b.el === XR.hover.el : b.fn && XR.hover.fn && b.x === XR.hover.x; })[0] || null);
   }
@@ -1611,10 +1661,66 @@ var W3 = (function () {
   function pulse(gp, v, ms) { try { var h = gp && gp.hapticActuators && gp.hapticActuators[0]; if (h && h.pulse) h.pulse(v, ms); } catch (e) { } }
   function vrPulse(v, ms) { var c = XR.drillHand || XR.ctrls.filter(function (c) { return c.side === 'right'; })[0]; if (c) pulse(c.gp, Math.min(v, 0.35), Math.min(ms, 120)); }
 
+  // ---------- איכות אוטומטית ומונה FPS ----------
+  var lambertCache = new Map();
+  function lamb(m) {
+    var c = lambertCache.get(m);
+    if (!c) { c = new T.MeshLambertMaterial({ map: m.map, color: m.color, vertexColors: m.vertexColors, transparent: m.transparent, opacity: m.opacity, side: m.side, depthWrite: m.depthWrite }); c.userData = m.userData; lambertCache.set(m, c); }
+    return c;
+  }
+  function lambertify(root, all) {
+    if (!root) return;
+    root.traverse(function (o) {
+      if (!o.isMesh || o.isSkinnedMesh || !o.material || Array.isArray(o.material) || o.userData.fastMat) return;
+      var m = o.material; if (!m.isMeshStandardMaterial) return;
+      if (!all && (m.metalness > 0.3 || m.roughness < 0.55)) return;
+      if (m.emissive && m.emissiveIntensity > 0 && m.emissive.r + m.emissive.g + m.emissive.b > 0) return;
+      o.userData.fastMat = m; o.material = lamb(m);
+    });
+  }
+  function unlambert(root) { if (!root) return; root.traverse(function (o) { if (o.userData && o.userData.fastMat) { o.material = o.userData.fastMat; delete o.userData.fastMat; } }); }
+  function applyQuality(q, announce) {
+    XR.q = q;
+    unlambert(scene);
+    if (q >= 1) { lambertify(shopG, false); lambertify(fieldG, false); if (LIGHTS.hemi) LIGHTS.hemi.intensity = 0.9; }
+    if (q >= 2) { lambertify(scene, true); if (LIGHTS.hemi) LIGHTS.hemi.intensity = 1.2; }
+    if (q === 0 && LIGHTS.hemi) LIGHTS.hemi.intensity = XR.liteOn ? 0.4 : 0.15;
+    try { localStorage.setItem('dw-vrq', String(q)); } catch (e) { }
+    if (announce) { XR.qMsg = q >= 2 ? 'הורדתי עוד את האיכות כדי שירוץ חלק' : 'הורדתי מעט את האיכות כדי שירוץ חלק'; XR.qMsgT = tNow + 5; XR.dirty = true; }
+  }
+  function savedQuality() { try { return Math.max(0, Math.min(2, +localStorage.getItem('dw-vrq') || 0)); } catch (e) { return 0; } }
+  function watchPerf() {
+    if (XR.frames < 120 || mode !== XR.lastMode) { XR.lastMode = mode; XR.slowT = 0; return; }
+    if ((XR.ft || 0) > 16.5) XR.slowT = (XR.slowT || 0) + Math.min(0.1, XR.ft / 1000); else XR.slowT = Math.max(0, (XR.slowT || 0) - 0.02);
+    if (XR.slowT > 3 && (XR.q || 0) < 2 && tNow > (XR.qCool || 0)) { XR.slowT = 0; XR.qCool = tNow + 5; applyQuality((XR.q || 0) + 1, true); }
+  }
+  function makeFps() {
+    var c = document.createElement('canvas'); c.width = 512; c.height = 128; XR.fpsCtx = c.getContext('2d'); XR.fpsTex = new T.CanvasTexture(c); XR.fpsTex.encoding = T.sRGBEncoding;
+    XR.fpsMesh = new T.Mesh(new T.PlaneGeometry(0.16, 0.04), new T.MeshBasicMaterial({ map: XR.fpsTex, transparent: true, toneMapped: false, depthTest: false }));
+    XR.fpsMesh.renderOrder = 40; XR.fpsMesh.visible = false;
+  }
+  function drawFps() {
+    var g = XR.fpsCtx, f = Math.round(XR.fps || 0), ok = f >= 68;
+    g.clearRect(0, 0, 512, 128); g.fillStyle = 'rgba(10,12,15,0.88)'; rr(g, 0, 0, 512, 128, 24); g.fill();
+    g.direction = 'ltr'; g.textAlign = 'left'; g.font = '800 54px monospace'; g.fillStyle = ok ? '#7dff9a' : f >= 55 ? '#ffd166' : '#ff6b6b';
+    g.fillText(f + ' FPS', 22, 62); g.font = '600 30px monospace'; g.fillStyle = '#d6dae0';
+    g.fillText((XR.ft || 0).toFixed(1) + 'ms  ' + (XR.lastCalls || 0) + ' draws  Q' + (XR.q || 0), 22, 108);
+    XR.fpsTex.needsUpdate = true;
+  }
+  function toggleFps() {
+    XR.fpsOn = !XR.fpsOn; XR.fpsMesh.visible = XR.fpsOn;
+    var host = XR.ctrls.filter(function (c) { return c.side === 'left' && c.grip; })[0];
+    if (XR.fpsMesh.parent) XR.fpsMesh.parent.remove(XR.fpsMesh);
+    if (host && !host.tracked) { host.grip.add(XR.fpsMesh); XR.fpsMesh.position.set(0, 0.08, 0.07); }
+    else { XR.panel.add(XR.fpsMesh); XR.fpsMesh.position.set(0, -PANEL_H / 2 - 0.04, 0.01); XR.fpsMesh.rotation.set(0, 0, 0); }
+    try { localStorage.setItem('dw-fps', XR.fpsOn ? '1' : ''); } catch (e) { }
+    drawFps(); XR.dirty = true;
+  }
+
   function setupXR() {
     renderer.xr.enabled = true;
     XR.rig = new T.Group(); scene.add(XR.rig);
-    makePanel(); blobShadow();
+    makePanel(); blobShadow(); makeFps();
     if (window.MutationObserver) new MutationObserver(function (list) {
       if (!XR.on) return;
       for (var i = 0; i < list.length; i++) { var t = list[i].target, e = t.nodeType === 1 ? t : t.parentElement; if (!(e && e.closest && e.closest('#tele'))) { XR.dirty = true; return; } }
@@ -1644,7 +1750,8 @@ var W3 = (function () {
       XR.rig.position.set(0, 0, 0); XR.rig.rotation.set(0, 0, 0); XR.rig.add(camera);
       XR.frames = 0; XR.needRecenter = true; XR.dirty = true;
       if (turnM) turnM.position.z = benchZ();
-      setLite(true); skyCube(); precompile();
+      setLite(true); applyQuality(savedQuality(), false); skyCube(); precompile(); XR.ft = 0; XR.fps = 0; XR.slowT = 0;
+      try { if (localStorage.getItem('dw-fps') && !XR.fpsOn) setTimeout(toggleFps, 1500); } catch (e) { }
       if (drone && mode === 'shop') placeDroneOnBench();
       if (mode === 'field') { sky.visible = false; scene.background = XR.skyTex; }
       XR.panel.visible = mode === 'shop'; XR.guide.visible = true; XR.guideT = tNow + 10;
@@ -1652,7 +1759,7 @@ var W3 = (function () {
     renderer.xr.addEventListener('sessionend', function () {
       XR.on = false; controls.enabled = true; XR.panel.visible = false; XR.tele.visible = false; XR.guide.visible = false;
       XR.rig.remove(camera); XR.rig.position.set(0, 0, 0); XR.rig.rotation.set(0, 0, 0);
-      setLite(false); sky.visible = true; if (mode === 'field') scene.background = null;
+      unlambert(scene); setLite(false); sky.visible = true; if (XR.fpsOn) { XR.fpsOn = false; XR.fpsMesh.visible = false; } if (mode === 'field') scene.background = null;
       if (turnM) turnM.position.z = benchZ();
       if (drone && mode === 'shop') placeDroneOnBench();
       if (XR.saved) { camera.position.copy(XR.saved.p); controls.target.copy(XR.saved.t); controls.update(); }
@@ -1663,6 +1770,7 @@ var W3 = (function () {
       navigator.xr.isSessionSupported('immersive-vr').then(function (ok) {
         var b = document.getElementById('vrBtn'); if (!b) return;
         if (ok) { b.hidden = false; b.onclick = function () {
+          try { renderer.xr.setFramebufferScaleFactor(savedQuality() >= 2 ? 0.8 : 1.0); } catch (e) { }
           navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking'] }).then(function (sess) { renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setSession(sess); }).catch(function (e) { window.__vrError && window.__vrError(e); });
         }; }
         else window.__vrUnavailable && window.__vrUnavailable();
@@ -1675,6 +1783,10 @@ var W3 = (function () {
     XR.frames++;
     if (XR.needRecenter && XR.frames > 4) { XR.needRecenter = false; recenter(); }
     if (XR.guide.visible && XR.guideT && tNow > XR.guideT) { XR.guide.visible = false; XR.guideT = 0; }
+    watchPerf();
+    if (XR.fpsOn && tNow - (XR.fpsT || 0) > 0.5) { XR.fpsT = tNow; drawFps(); }
+    if (XR.fpsOn && XR.fpsMesh.parent && XR.fpsMesh.parent !== XR.panel) XR.fpsMesh.lookAt(headWorld(v3));
+    if (XR.qMsgT && tNow > XR.qMsgT) { XR.qMsgT = 0; XR.qMsg = ''; XR.dirty = true; }
     var inField = mode === 'field';
     XR.panel.visible = XR.panel.visible && !inField; XR.tele.visible = inField;
     if (inField) { if (tNow - XR.teleT > 0.25) { XR.teleT = tNow; drawTele(); } }
@@ -1735,6 +1847,7 @@ var W3 = (function () {
       if (drone && !inField && Math.abs(sx) > 0.25 && !XR.grab) drone.rotation.y -= sx * dt * 1.6;
       if (edge(4)) { if (XR.panel.visible && XR.panel.userData.front) XR.panel.visible = false; else { placePanel(0); XR.panel.visible = !inField; XR.dirty = true; } }
       if (edge(5)) { XR.guide.visible = !XR.guide.visible; XR.guideT = 0; }
+      if (edge(3)) toggleFps();
     });
     if (!anyHit) { XR.cursor.visible = false; if (XR.hover) setHover(null); }
     if (!loose && XR.screwHot) XR.screwHot = null;
@@ -1754,7 +1867,7 @@ var W3 = (function () {
 
   return {
     init: init, vrPulse: function (v, ms) { vrPulse(v, ms); },
-    vrKit: function () { return { makeHand: makeHand, makeDrill: makeDrill, curlHand: curlHand, drawPanel: drawPanel, collectUI: collectUI, setLite: setLite, precompile: precompile, skyCube: skyCube, recenter: recenter, update: updateXR, XR: XR, scene: scene, T: T }; },
+    vrKit: function () { return { makeHand: makeHand, makeDrill: makeDrill, curlHand: curlHand, drawPanel: drawPanel, collectUI: collectUI, setLite: setLite, precompile: precompile, skyCube: skyCube, recenter: recenter, update: updateXR, applyQuality: applyQuality, toggleFps: toggleFps, XR: XR, scene: scene, T: T }; },
     handDrill: function () { var g = new T.Group(), h = makeHand(false); curlHand(h, 0.5, 1, true); g.add(h); var d = makeDrill(); g.add(d); g.userData.drill = d; scene.add(g); return g; }, setDrone: setDrone, frameBench: frameBench, focusPoint: focusPoint, showProbes: showProbes,
     setMeter: setMeter, startFlight: startFlight, endFlight: endFlight, smokeAt: smokeAt, sparkAt: sparkAt,
     motorWorld: motorWorld, tweenCam: tweenCam,
