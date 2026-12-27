@@ -157,6 +157,12 @@ setTimeout(function () { if (!window.__booted) window.__loadFail('הטעינה �
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/environments/RoomEnvironment.js" onerror="__libErr('RoomEnvironment')"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/objects/Sky.js" onerror="__libErr('Sky')"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/geometries/RoundedBoxGeometry.js" onerror="__libErr('RoundedBoxGeometry')"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
 <script>
 // ===== קטלוג הרכיבים, ההזמנות והתקלות =====
 // ערכים טיפוסיים לפי מפרטי יצרנים נפוצים. מחירים בש"ח, משקלים בגרמים.
@@ -591,15 +597,16 @@ var W3 = (function () {
   function matKey(m, loose) {
     if (!m || m.isShaderMaterial || m.isSpriteMaterial || m.isLineBasicMaterial || m.vertexColors) return null;
     if (m.emissive && m.emissiveIntensity > 0 && m.emissive.r + m.emissive.g + m.emissive.b > 0) return null;
-    if (loose && !m.isMeshBasicMaterial) return 'L|' + (m.map ? m.map.uuid : '') + '|' + (m.transparent ? 't' + m.opacity : '') + '|' + m.side;
+    var nk = (m.normalMap ? m.normalMap.uuid : '') + (m.roughnessMap ? m.roughnessMap.uuid : '');
+    if (loose && !m.isMeshBasicMaterial) return 'L|' + nk + (m.map ? m.map.uuid : '') + '|' + (m.transparent ? 't' + m.opacity : '') + '|' + m.side;
     if (m.isMeshBasicMaterial) return 'B|' + (m.map ? m.map.uuid : '') + '|' + m.transparent + '|' + m.opacity + '|' + m.side;
-    return 'S|' + (m.map ? m.map.uuid : '') + '|' + (m.transparent ? 't' + m.opacity : '') + '|' + m.side + '|' + (m.metalness > 0.5 ? 'M' : 'D') + '|' + Math.round((m.roughness || 0) * 3) + '|' + (m.envMapIntensity === undefined ? 1 : m.envMapIntensity).toFixed(1) + '|' + !!m.flatShading + '|' + !!m.isMeshPhysicalMaterial;
+    return 'S|' + nk + (m.map ? m.map.uuid : '') + '|' + (m.transparent ? 't' + m.opacity : '') + '|' + m.side + '|' + (m.metalness > 0.5 ? 'M' : 'D') + '|' + Math.round((m.roughness || 0) * 3) + '|' + (m.envMapIntensity === undefined ? 1 : m.envMapIntensity).toFixed(1) + '|' + !!m.flatShading + '|' + !!m.isMeshPhysicalMaterial;
   }
   function mergeStatic(group, skip, loose) {
     group.updateMatrixWorld(true);
     var inv = new T.Matrix4().copy(group.matrixWorld).invert(), byKey = {}, victims = [];
     group.traverse(function (o) {
-      if (!o.isMesh || o.isSkinnedMesh || !o.geometry || Array.isArray(o.material)) return;
+      if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || !o.geometry || Array.isArray(o.material)) return;
       for (var p = o; p && p !== group; p = p.parent) if (skip.indexOf(p) >= 0) return;
       var k = matKey(o.material, loose); if (!k) return;
       var e = byKey[k] || (byKey[k] = { mats: [], parts: [], cast: false, recv: false });
@@ -612,7 +619,7 @@ var W3 = (function () {
       var same = e.mats.every(function (m) { return m === m0; });
       if (same) mat = m0;
       else {
-        mat = loose && m0.roughness !== undefined ? new T.MeshStandardMaterial({ map: m0.map, transparent: m0.transparent, opacity: m0.opacity, side: m0.side, envMapIntensity: m0.envMapIntensity }) : m0.clone();
+        mat = loose && m0.roughness !== undefined ? new T.MeshStandardMaterial({ map: m0.map, normalMap: m0.normalMap, normalScale: m0.normalScale, roughnessMap: m0.roughnessMap, transparent: m0.transparent, opacity: m0.opacity, side: m0.side, envMapIntensity: m0.envMapIntensity }) : m0.clone();
         mat.vertexColors = true; if (mat.color) mat.color.setRGB(1, 1, 1);
         if (mat.roughness !== undefined) { mat.roughness = e.mats.reduce(function (a, m) { return a + m.roughness; }, 0) / e.mats.length; mat.metalness = e.mats.reduce(function (a, m) { return a + m.metalness; }, 0) / e.mats.length; }
       }
@@ -623,12 +630,12 @@ var W3 = (function () {
   // ---------- הסדנה ----------
   function buildShop() {
     shopG = new T.Group(); scene.add(shopG);
-    var floor = new T.Mesh(new T.PlaneGeometry(20, 20), new T.MeshStandardMaterial({ map: TX.concrete, roughness: 0.85 }));
+    var floor = new T.Mesh(new T.PlaneGeometry(20, 20), new T.MeshStandardMaterial({ map: TX.concrete, normalMap: TX.concreteN, normalScale: new T.Vector2(0.6, 0.6), roughnessMap: TX.concreteR, roughness: 1, envMapIntensity: 0.55 }));
     floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; shopG.add(floor);
-    var wallM = new T.MeshStandardMaterial({ color: 0x4a4f55, roughness: 0.95, envMapIntensity: 0.15 });
+    var wallM = new T.MeshStandardMaterial({ color: 0x4a4f55, roughness: 0.95, envMapIntensity: 0.15, normalMap: TX.wallN, normalScale: new T.Vector2(0.45, 0.45) });
     var back = new T.Mesh(new T.PlaneGeometry(20, 6), wallM); back.position.set(0, 3, -2.4); back.receiveShadow = true; shopG.add(back);
     var side = new T.Mesh(new T.PlaneGeometry(10, 6), wallM); side.position.set(-4.5, 3, 0); side.rotation.y = Math.PI / 2; shopG.add(side);
-    var peg = new T.Mesh(new T.PlaneGeometry(3.4, 1.35), new T.MeshStandardMaterial({ map: TX.peg, roughness: 0.8 }));
+    var peg = new T.Mesh(new T.PlaneGeometry(3.4, 1.35), new T.MeshStandardMaterial({ map: TX.peg, roughness: 0.8, normalMap: TX.pegN, normalScale: new T.Vector2(0.8, 0.8) }));
     peg.position.set(0, 1.75, -2.38); peg.receiveShadow = true; shopG.add(peg);
     // כלים על הלוח
     var toolCols = [0xd23a2a, 0x2a6dd2, 0xe8b018, 0x1f1f22, 0x3aa35a];
@@ -655,9 +662,9 @@ var W3 = (function () {
       bin.position.set(-1.5 + k * 0.33, 2.73, -2.2); bin.castShadow = true; shopG.add(bin);
     }
     // שולחן העבודה
-    var top = new T.Mesh(new T.BoxGeometry(3.6, 0.07, 1.5), new T.MeshStandardMaterial({ map: TX.wood, roughness: 0.55 }));
+    var top = new T.Mesh(new T.BoxGeometry(3.6, 0.07, 1.5), new T.MeshStandardMaterial({ map: TX.wood, roughness: 1, roughnessMap: TX.woodR, normalMap: TX.woodN, normalScale: new T.Vector2(0.5, 0.5) }));
     top.position.set(0, 0.86, -0.8); top.castShadow = top.receiveShadow = true; shopG.add(top);
-    var mat = new T.Mesh(new T.BoxGeometry(2.6, 0.006, 1.1), new T.MeshStandardMaterial({ map: TX.mat, roughness: 0.75 }));
+    var mat = new T.Mesh(new T.BoxGeometry(2.6, 0.006, 1.1), new T.MeshStandardMaterial({ map: TX.mat, roughness: 0.75, normalMap: TX.matN, normalScale: new T.Vector2(0.5, 0.5) }));
     mat.position.set(0, 0.9, -0.75); mat.receiveShadow = true; shopG.add(mat);
     [[-1.7, -1.45], [1.7, -1.45], [-1.7, -0.15], [1.7, -0.15]].forEach(function (p) {
       var leg = new T.Mesh(new T.BoxGeometry(0.07, 0.83, 0.07), M.dark); leg.position.set(p[0], 0.41, p[1]); leg.castShadow = true; shopG.add(leg);
@@ -685,7 +692,7 @@ var W3 = (function () {
     var a2 = new T.Mesh(new T.CylinderGeometry(0.01, 0.01, 0.6, 8), M.alu); a2.position.set(0.45, 0.72, 0); a2.rotation.z = -1.25;
     var head = new T.Mesh(new T.CylinderGeometry(0.05, 0.12, 0.14, 24, 1, true), new T.MeshStandardMaterial({ color: 0x1d1f22, roughness: 0.35, metalness: 0.5, side: T.DoubleSide }));
     head.position.set(0.76, 0.75, 0); head.rotation.z = 0.5;
-    var bulb = new T.Mesh(new T.CircleGeometry(0.1, 24), new T.MeshBasicMaterial({ color: 0xfff1d6 })); bulb.position.set(0.79, 0.69, 0); bulb.rotation.x = -Math.PI / 2; bulb.rotation.y = 0.5;
+    var bulb = new T.Mesh(new T.CircleGeometry(0.1, 24), new T.MeshBasicMaterial({ color: new T.Color(3.2, 2.9, 2.4) })); bulb.position.set(0.79, 0.69, 0); bulb.rotation.x = -Math.PI / 2; bulb.rotation.y = 0.5;
     lamp.add(lb, a1, a2, head, bulb); lamp.position.set(-1.45, 0.9, -1.2); lamp.traverse(function (o) { o.castShadow = true; }); shopG.add(lamp);
 
     // תאורה
@@ -696,7 +703,7 @@ var W3 = (function () {
     shopG.add(key, key.target);
     var fill = new T.DirectionalLight(0xbcd2ff, 0.25); fill.position.set(3, 2.5, 2); shopG.add(fill);
     var rim = new T.PointLight(0x7fb6ff, 4, 4, 2); rim.position.set(1.4, 1.6, -1.9); shopG.add(rim);
-    var warm = new T.PointLight(0xff8a3d, 2.5, 3, 2); warm.position.set(1.2, 1.15, -1.0); shopG.add(warm);
+    var warm = new T.PointLight(0xff8a3d, 1.6, 3, 2); warm.position.set(1.35, 1.7, -1.7); shopG.add(warm);
     LIGHTS = { hemi: hemi, key: key, fill: fill, rim: rim, warm: warm };
     mergeStatic(shopG, [mm, turn]); mergeStatic(mm, []);
   }
@@ -1061,7 +1068,7 @@ var W3 = (function () {
     drone.position.set(0, 0.935 - drone.userData.bottom * s, benchZ());
     drone.rotation.set(0, 0, 0);
     shopG.add(drone);
-    if (XR.blob) { var br = Math.max(0.12, drone.userData.radius * s) * 2.4; XR.blob.scale.set(br, br, 1); XR.blob.position.set(0, 0.934, benchZ()); XR.blob.visible = XR.liteOn && mode === 'shop'; }
+    if (XR.blob) { var br = Math.max(0.12, drone.userData.radius * s) * 2.4; XR.blob.scale.set(br, br, 1); XR.blob.position.set(0, 0.934, benchZ()); XR.blob.visible = (XR.liteOn || !renderer.shadowMap.enabled) && mode === 'shop'; }
   }
 
   // ---------- מצלמה ----------
@@ -1153,6 +1160,7 @@ var W3 = (function () {
   // ---------- טיסת ניסיון ----------
   // plan: {result:'ok'|'nolift'|'burn'|'crash'|'flip'|'wobble', burnMotor, twr, hoverThrottle}
   function startFlight(plan, onEvent) {
+    resetWarm();
     mode = 'field'; renderer.toneMappingExposure = 0.42; shopG.visible = false; fieldG.visible = true; scene.environment = pmremField; scene.background = null;
     drone.parent && drone.parent.remove(drone); fieldG.add(drone);
     var fs = Math.max(1, 0.35 / drone.userData.size); // רחפנים קטנים נראים טוב יותר מעט גדולים
@@ -1164,6 +1172,7 @@ var W3 = (function () {
     var sz0 = drone.userData.size * drone.scale.x; camera.position.set(0.7 + sz0 * 2.2, 0.35 + sz0 * 0.8, 1.0 + sz0 * 2.6); controls.target.set(0, 0.15, 0); controls.update();
   }
   function endFlight() {
+    resetWarm();
     flight = null; mode = 'shop'; renderer.toneMappingExposure = 1.0; fieldG.visible = false; shopG.visible = true; scene.environment = pmremShop; scene.background = new T.Color(0x14161a);
     if (drone) { drone.parent && drone.parent.remove(drone); placeDroneOnBench(); envFor(drone, 0.55); }
     spinTarget = [0, 0, 0, 0]; frameBench(true);
@@ -1263,12 +1272,13 @@ var W3 = (function () {
     }
     updateXR(dt);
     if (!XR.on) controls.update();
-    renderer.render(scene, camera);
+    renderFrame();
     XR.lastCalls = renderer.info.render.calls; XR.lastTris = renderer.info.render.triangles;
   }
   function loop() {
     if (manual) return;
     var raw = clock.getDelta(), dt = Math.min(0.05, raw);
+    watchFps(raw); if (FX.overlay && tNow - (FX.ovT || 0) > 0.5) { FX.ovT = tNow; drawOverlay(); }
     if (XR.on && raw > 0 && raw < 0.5) { XR.ft = XR.ft ? XR.ft * 0.92 + raw * 1000 * 0.08 : raw * 1000; XR.fps = XR.fps ? XR.fps * 0.92 + 0.08 / raw : 1 / raw; }
     tick(dt);
   }
@@ -1280,6 +1290,7 @@ var W3 = (function () {
     var offX = (w >= 820 && open) ? 220 : 0, offY = (w < 820 && open) ? Math.round(Math.min(sh.offsetHeight, h * 0.52) * 0.45) : 0;
     if (offX || offY) camera.setViewOffset(w, h, offX, offY, w, h); else camera.clearViewOffset();
     camera.updateProjectionMatrix();
+    if (FX.composer) { FX.composer.setPixelRatio(renderer.getPixelRatio()); FX.composer.setSize(w, h); }
   }
 
   function init(container) {
@@ -1294,7 +1305,7 @@ var W3 = (function () {
     camera = new T.PerspectiveCamera(40, 1, 0.01, 5000);
     controls = new T.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true; controls.dampingFactor = 0.08; controls.minDistance = 0.12; controls.maxDistance = 6; controls.maxPolarAngle = Math.PI * 0.49; controls.enablePan = false;
-    makeTextures(); makeMats();
+    makeTextures(); makePBR(); makeMats(); applyPBR();
     var pm = new T.PMREMGenerator(renderer);
     pmremShop = pm.fromScene(new T.RoomEnvironment(), 0.04).texture;
     buildShop(); buildField();
@@ -1320,10 +1331,245 @@ var W3 = (function () {
       probeSprites.forEach(function (s) { var wp = new T.Vector3(); s.getWorldPosition(wp); var d = raycaster.ray.distanceToPoint(wp); if (d < bd) { bd = d; best = s; } });
       if (best && bd < 0.03) onPick(best.userData.name);
     });
+    buildFX();
     setupXR();
     renderer.setAnimationLoop(loop);
   }
 
+
+  // ================= אפקטים: חומרי PBR, מופעים, זוהר, אור נפחי ותיקון צבע =================
+  // הכל מותאם למכשיר: רמת איכות (tier) שיורדת לבד אם הפריימים איטיים
+  var FX = { tier: 2, defTier: 2, composer: null, bloom: null, grade: null, rt: null, beams: [], dust: null, grass: null, grassMax: 0, time: { value: 0 },
+    fps: 0, ft: 0, slowT: 0, fastT: 0, warm: 0, downThisSession: false, overlay: null, mapsReady: false };
+  function linTex(c, rep) { var t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; if (rep) t.repeat.set(rep[0], rep[1]); t.anisotropy = 4; return t; }
+  function cnv(w, h, draw) { var c = document.createElement('canvas'); c.width = w; c.height = h; var g = c.getContext('2d'); draw(g, w, h); return c; }
+  function normalFrom(hc, strength, rep) {
+    var w = hc.width, h = hc.height, src = hc.getContext('2d').getImageData(0, 0, w, h).data;
+    var c = document.createElement('canvas'); c.width = w; c.height = h; var g = c.getContext('2d'), img = g.createImageData(w, h), o = img.data;
+    function H(x, y) { x = (x + w) % w; y = (y + h) % h; return src[(y * w + x) * 4]; }
+    for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
+      var dx = (H(x + 1, y) - H(x - 1, y)) / 255 * strength, dy = (H(x, y + 1) - H(x, y - 1)) / 255 * strength, l = Math.sqrt(dx * dx + dy * dy + 1), i = (y * w + x) * 4;
+      o[i] = (-dx / l * 0.5 + 0.5) * 255; o[i + 1] = (dy / l * 0.5 + 0.5) * 255; o[i + 2] = (1 / l * 0.5 + 0.5) * 255; o[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0); return linTex(c, rep);
+  }
+  function speckle(g, w, h, n, lo, hi, s) { for (var i = 0; i < n; i++) { var v = lo + Math.random() * (hi - lo) | 0; g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; var r = Math.random() * s + 0.6; g.fillRect(Math.random() * w, Math.random() * h, r, r); } }
+  function makePBR() {
+    // בטון מלוטש: חריצי ניסור, סדקים, כתמים מבריקים שמשקפים אור
+    var ch = cnv(512, 512, function (g, w, h) {
+      g.fillStyle = '#808080'; g.fillRect(0, 0, w, h); speckle(g, w, h, 26000, 95, 160, 2.2);
+      g.strokeStyle = '#3a3a3a'; g.lineWidth = 3; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.stroke();
+      g.lineWidth = 1.2; for (var k = 0; k < 4; k++) { g.beginPath(); var x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); for (var s = 0; s < 14; s++) { x += (Math.random() - 0.5) * 30; y += Math.random() * 18; g.lineTo(x, y); } g.stroke(); }
+    });
+    var cr = cnv(512, 512, function (g, w, h) {
+      g.fillStyle = 'rgb(200,200,200)'; g.fillRect(0, 0, w, h);
+      for (var i = 0; i < 9; i++) { var x = Math.random() * w, y = Math.random() * h, r = 40 + Math.random() * 110, gr = g.createRadialGradient(x, y, 4, x, y, r); gr.addColorStop(0, 'rgba(55,55,55,0.9)'); gr.addColorStop(1, 'rgba(55,55,55,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
+      speckle(g, w, h, 9000, 150, 230, 2);
+      g.strokeStyle = 'rgba(240,240,240,0.5)'; g.lineWidth = 0.8; for (var j = 0; j < 60; j++) { g.beginPath(); var a = Math.random() * w, b = Math.random() * h; g.moveTo(a, b); g.lineTo(a + (Math.random() - 0.5) * 80, b + (Math.random() - 0.5) * 20); g.stroke(); }
+    });
+    TX.concreteN = normalFrom(ch, 2.2, [8, 8]); TX.concreteR = linTex(cr, [8, 8]);
+    // עץ השולחן: סיבים, שריטות וכתמי שחיקה
+    var wh = cnv(512, 128, function (g, w, h) {
+      g.fillStyle = '#808080'; g.fillRect(0, 0, w, h);
+      for (var i = 0; i < 90; i++) { var v = 90 + Math.random() * 80 | 0; g.strokeStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; g.lineWidth = Math.random() * 2 + 0.4; g.beginPath(); var y = Math.random() * h; g.moveTo(0, y); for (var x = 0; x < w; x += 24) g.lineTo(x, y + Math.sin(x * 0.02 + i) * 3); g.stroke(); }
+      g.strokeStyle = 'rgb(60,60,60)'; g.lineWidth = 0.7; for (var j = 0; j < 40; j++) { g.beginPath(); var a = Math.random() * w, b = Math.random() * h; g.moveTo(a, b); g.lineTo(a + Math.random() * 40 - 20, b + Math.random() * 6 - 3); g.stroke(); }
+    });
+    TX.woodN = normalFrom(wh, 1.6, [2, 1]);
+    TX.woodR = linTex(cnv(256, 64, function (g, w, h) { g.fillStyle = 'rgb(140,140,140)'; g.fillRect(0, 0, w, h); speckle(g, w, h, 2500, 110, 190, 2); for (var i = 0; i < 5; i++) { var x = Math.random() * w, gr = g.createRadialGradient(x, h / 2, 2, x, h / 2, 40); gr.addColorStop(0, 'rgba(210,210,210,0.8)'); gr.addColorStop(1, 'rgba(210,210,210,0)'); g.fillStyle = gr; g.fillRect(x - 40, 0, 80, h); } }), [2, 1]);
+    // משטח חיתוך: חריצי רשת
+    TX.matN = normalFrom(cnv(256, 256, function (g, w, h) { g.fillStyle = '#909090'; g.fillRect(0, 0, w, h); speckle(g, w, h, 4000, 120, 160, 1.5); g.strokeStyle = '#505050'; g.lineWidth = 1.5; for (var i = 0; i <= w; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, h); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(w, i); g.stroke(); } }), 1.4, [6, 4]);
+    // קירות טיח
+    TX.wallN = normalFrom(cnv(256, 256, function (g, w, h) { g.fillStyle = '#808080'; g.fillRect(0, 0, w, h); speckle(g, w, h, 12000, 90, 170, 3); }), 1.2, [12, 4]);
+    // לוח חורים
+    TX.pegN = normalFrom(cnv(256, 256, function (g, w, h) { g.fillStyle = '#b0b0b0'; g.fillRect(0, 0, w, h); speckle(g, w, h, 3000, 150, 200, 1.5); g.fillStyle = '#101010'; for (var y = 8; y < h; y += 16) for (var x = 8; x < w; x += 16) { g.beginPath(); g.arc(x, y, 2.2, 0, 7); g.fill(); } }), 3, [10, 4]);
+    // סיבי פחמן: אריג
+    TX.carbonN = normalFrom(cnv(128, 128, function (g, w, h) {
+      var s = 8; for (var y = 0; y < h; y += s) for (var x = 0; x < w; x += s) { var odd = ((x + y) / s) % 2, gr = g.createLinearGradient(x, y, odd ? x + s : x, odd ? y : y + s); gr.addColorStop(0, '#404040'); gr.addColorStop(0.5, '#d0d0d0'); gr.addColorStop(1, '#404040'); g.fillStyle = gr; g.fillRect(x, y, s, s); }
+    }), 1.8, [6, 6]);
+    // מתכת מוברשת
+    var bh = cnv(256, 256, function (g, w, h) { g.fillStyle = '#808080'; g.fillRect(0, 0, w, h); for (var i = 0; i < 900; i++) { var v = 70 + Math.random() * 120 | 0; g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'; g.fillRect(0, Math.random() * h, w, Math.random() * 1.2 + 0.3); } });
+    TX.brushN = normalFrom(bh, 0.9, [2, 2]); TX.brushR = linTex(bh, [2, 2]);
+    FX.mapsReady = true;
+  }
+  function applyPBR() {
+    M.carbon.normalMap = TX.carbonN; M.carbon.normalScale.set(0.35, 0.35);
+    [M.alu, M.steel].forEach(function (m) { m.normalMap = TX.brushN; m.normalScale.set(0.15, 0.15); m.roughnessMap = TX.brushR; m.roughness = Math.min(1, m.roughness * 1.6); m.needsUpdate = true; });
+  }
+
+  // ---------- מופעים: אלפי עותקים בקריאת ציור אחת ----------
+  function windMat(base) {
+    base.onBeforeCompile = function (sh) {
+      sh.uniforms.uTime = FX.time;
+      sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vec4 ip = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0); float sw = position.y * position.y * 3.0;\n  transformed.x += sin(uTime * 1.7 + ip.x * 0.35 + ip.z * 0.21) * sw; transformed.z += cos(uTime * 1.3 + ip.z * 0.3) * sw * 0.6;');
+    };
+    return base;
+  }
+  function makeGrass() {
+    var parts = [], top = new T.Color(0xc2cf7e), bot = new T.Color(0x6a8a3c);
+    for (var b = 0; b < 3; b++) {
+      var bl = new T.PlaneGeometry(0.022, 0.1, 1, 3); bl.translate(0, 0.05, 0);
+      var pa = bl.attributes.position; for (var i = 0; i < pa.count; i++) { var yy = pa.getY(i); pa.setX(i, pa.getX(i) * (1 - yy / 0.12)); pa.setZ(i, pa.getZ(i) + yy * yy * 1.4); }
+      parts.push({ geo: bl, m: new T.Matrix4().makeRotationY(b * Math.PI / 3 + 0.3).setPosition((b - 1) * 0.03, 0, (b % 2) * 0.03), c: new T.Color(1, 1, 1) });
+    }
+    var geo = mergeParts(parts, true), pos = geo.attributes.position, col = geo.attributes.color;
+    for (var k = 0; k < pos.count; k++) { var t = Math.min(1, Math.max(0, pos.getY(k) / 0.1)); col.setXYZ(k, bot.r + (top.r - bot.r) * t, bot.g + (top.g - bot.g) * t, bot.b + (top.b - bot.b) * t); }
+    var N = 9000, im = new T.InstancedMesh(geo, windMat(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })), N);
+    var m = new T.Matrix4(), q = new T.Quaternion(), s = new T.Vector3(), p = new T.Vector3(), c = new T.Color(), n = 0;
+    while (n < N) {
+      var a = Math.random() * Math.PI * 2, r = 4.5 + Math.pow(Math.random(), 1.4) * 46, x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (x > 5.5 && x < 12.5) continue; if (x > -18 && x < -10 && z > -13 && z < -7) continue;
+      p.set(x, 0, z); q.setFromAxisAngle(YAX, Math.random() * 6.28); var sc = 0.7 + Math.random() * 0.7; s.set(sc, sc * (0.6 + Math.random() * 0.8), sc);
+      im.setMatrixAt(n, m.compose(p, q, s)); c.setHSL(0.2 + Math.random() * 0.07, 0.45 + Math.random() * 0.2, 0.42 + Math.random() * 0.2); im.setColorAt(n, c); n++;
+    }
+    im.frustumCulled = false; im.receiveShadow = true; FX.grass = im; FX.grassMax = N; fieldG.add(im);
+  }
+  function makeDrawers() {
+    var cab = new T.Group(), body = new T.Mesh(new T.BoxGeometry(1.3, 2.0, 0.32), new T.MeshStandardMaterial({ color: 0x2d3238, roughness: 0.55, metalness: 0.6, normalMap: TX.brushN, normalScale: new T.Vector2(0.1, 0.1) }));
+    body.position.set(0, 1.0, 0); body.castShadow = body.receiveShadow = true; cab.add(body);
+    var dGeo = mergeParts([{ geo: new T.BoxGeometry(0.115, 0.085, 0.03), m: new T.Matrix4() }, { geo: new T.BoxGeometry(0.05, 0.012, 0.016), m: new T.Matrix4().makeTranslation(0, -0.018, 0.02) }, { geo: new T.PlaneGeometry(0.07, 0.022), m: new T.Matrix4().makeTranslation(0, 0.017, 0.0152) }]);
+    var cols = 10, rows = 18, N = cols * rows, im = new T.InstancedMesh(dGeo, new T.MeshStandardMaterial({ roughness: 0.45, metalness: 0.05 }), N), m = new T.Matrix4(), c = new T.Color(), pal = [0xe0582b, 0x3c7bd6, 0xe8c12a, 0x4aa864, 0xd8dbe0, 0x9a9da3];
+    for (var i = 0; i < N; i++) { var cx = i % cols, cy = Math.floor(i / cols); m.makeTranslation(-0.585 + cx * 0.13, 0.12 + cy * 0.098, 0.172 + (Math.random() < 0.06 ? 0.03 : 0)); im.setMatrixAt(i, m); c.setHex(pal[(cy * 3 + (cx > 6 ? 1 : 0)) % pal.length]); c.multiplyScalar(0.85 + Math.random() * 0.2); im.setColorAt(i, c); }
+    im.castShadow = true; im.receiveShadow = true; cab.add(im);
+    cab.position.set(2.75, 0, -2.2); shopG.add(cab);
+    // מגש ברגים על השולחן
+    var sGeo = mergeParts([{ geo: new T.CylinderGeometry(0.0022, 0.0022, 0.014, 6), m: new T.Matrix4().makeTranslation(0, 0.007, 0) }, { geo: new T.CylinderGeometry(0.0045, 0.0045, 0.0025, 6), m: new T.Matrix4().makeTranslation(0, 0.0145, 0) }]);
+    var tray = new T.Mesh(new T.BoxGeometry(0.2, 0.012, 0.12), M.alu); tray.position.set(0.95, 0.906, -0.32); tray.rotation.y = -0.3; shopG.add(tray);
+    var sn = 140, sim = new T.InstancedMesh(sGeo, M.steel, sn), q = new T.Quaternion(), e = new T.Euler();
+    for (var j = 0; j < sn; j++) { e.set(Math.PI / 2 + (Math.random() - 0.5) * 0.6, Math.random() * 6.28, (Math.random() - 0.5) * 0.4); q.setFromEuler(e); m.compose(new T.Vector3((Math.random() - 0.5) * 0.17, 0.012 + Math.random() * 0.006, (Math.random() - 0.5) * 0.09), q, new T.Vector3(1, 1, 1)); sim.setMatrixAt(j, m); }
+    sim.position.copy(tray.position); sim.rotation.copy(tray.rotation); sim.castShadow = true; shopG.add(sim);
+  }
+
+  // ---------- זוהר, שלט ניאון, אור נפחי ואבק ----------
+  function makeGlowAndBeams() {
+    // שלט ניאון: הזוהר מצויר גם בטקסטורה, כדי שייראה טוב גם בלי bloom
+    var neon = canvasTex(1024, 256, function (g, w, h) {
+      g.clearRect(0, 0, w, h); g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 150px Heebo, Arial';
+      for (var k = 0; k < 3; k++) { g.shadowColor = '#ff7a2a'; g.shadowBlur = 40 - k * 12; g.fillStyle = k === 2 ? '#fff3e6' : '#ff8a3d'; g.fillText('סדנת רחפנים', w / 2, h / 2 + 6); }
+    });
+    var nm = new T.Mesh(new T.PlaneGeometry(1.5, 0.375), new T.MeshBasicMaterial({ map: neon, transparent: true, depthWrite: false, color: new T.Color(2.2, 1.6, 1.3) }));
+    nm.position.set(-2.85, 1.95, -2.38); shopG.add(nm); FX.neon = nm;
+    // חלון גבוה עם קרן אור יום
+    var win = new T.Mesh(new T.PlaneGeometry(0.9, 0.6), new T.MeshBasicMaterial({ color: new T.Color(2.4, 2.6, 3.0) })); win.position.set(-3.0, 2.75, -2.385); shopG.add(win);
+    var frame = new T.Mesh(new T.BoxGeometry(0.96, 0.66, 0.02), M.dark); frame.position.set(-3.0, 2.75, -2.39); shopG.add(frame);
+    var bar = new T.Mesh(new T.BoxGeometry(0.02, 0.6, 0.03), M.dark); bar.position.set(-3.0, 2.75, -2.38); shopG.add(bar);
+    function beamMat(col, k) {
+      return new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, uniforms: { uCol: { value: new T.Color(col) }, uK: { value: k }, uTime: FX.time },
+        vertexShader: 'varying vec3 vN; varying vec3 vV; varying float vH; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix*normal); vV = -mv.xyz; vH = uv.y; gl_Position = projectionMatrix*mv; }',
+        fragmentShader: 'uniform vec3 uCol; uniform float uK; uniform float uTime; varying vec3 vN; varying vec3 vV; varying float vH; void main(){ float f = abs(dot(normalize(vN), normalize(vV))); float a = pow(f, 2.0) * smoothstep(0.0, 0.35, vH) * smoothstep(1.0, 0.85, vH) * uK * (0.9 + 0.1*sin(uTime*0.7)); gl_FragColor = vec4(uCol * a, a); }' });
+    }
+    // קרן מהמנורה אל השולחן
+    var lampCone = new T.Mesh(new T.CylinderGeometry(0.08, 0.36, 0.72, 24, 1, true), beamMat(0xffd7a0, 0.16));
+    lampCone.position.set(-0.6, 1.23, -1.18); lampCone.rotation.z = 0.24; lampCone.renderOrder = 3; shopG.add(lampCone);
+    // קרן החלון: מנסרה נטויה עד הרצפה
+    var wb = new T.Mesh(new T.CylinderGeometry(0.42, 0.75, 3.4, 4, 1, true), beamMat(0xbcd4ff, 0.075));
+    wb.position.set(-2.35, 1.45, -1.5); wb.rotation.set(-0.55, Math.PI / 4, 0.3); wb.renderOrder = 3; shopG.add(wb);
+    FX.beams = [lampCone, wb]; FX.windowBeam = wb;
+    // אבק באוויר
+    var DN = 700, dp = new Float32Array(DN * 3), ds = new Float32Array(DN);
+    for (var i = 0; i < DN; i++) { var inWin = i % 3 === 0; dp[i * 3] = inWin ? -2.9 + Math.random() * 1.4 : -1.2 + Math.random() * 1.6; dp[i * 3 + 1] = inWin ? 0.3 + Math.random() * 2.3 : 0.92 + Math.random() * 0.75; dp[i * 3 + 2] = inWin ? -2.3 + Math.random() * 1.8 : -1.5 + Math.random() * 0.9; ds[i] = Math.random(); }
+    var dg = new T.BufferGeometry(); dg.setAttribute('position', new T.BufferAttribute(dp, 3)); dg.setAttribute('seed', new T.BufferAttribute(ds, 1));
+    FX.dust = new T.Points(dg, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, uniforms: { uTime: FX.time, uScale: { value: 300 } },
+      vertexShader: 'attribute float seed; uniform float uTime; uniform float uScale; varying float vA; void main(){ vec3 p = position; float t = uTime*0.06 + seed*40.0; p.x += sin(t*1.3)*0.06; p.y += sin(t*0.7 + seed*9.0)*0.08; p.z += cos(t)*0.05; vec4 mv = modelViewMatrix*vec4(p,1.0); gl_Position = projectionMatrix*mv; gl_PointSize = clamp((0.6 + seed*1.2) * uScale / -mv.z, 1.0, 4.5); vA = (0.35 + 0.65*fract(seed*7.0)) * smoothstep(0.3, 0.9, -mv.z); }',
+      fragmentShader: 'varying float vA; void main(){ vec2 d = gl_PointCoord - 0.5; float a = smoothstep(0.5, 0.0, length(d)) * vA * 0.45; gl_FragColor = vec4(vec3(1.0,0.93,0.82)*a, a); }' }));
+    FX.dust.frustumCulled = false; shopG.add(FX.dust);
+  }
+
+  // ---------- עיבוד תמונה: זוהר ותיקון צבע קולנועי ----------
+  var GradeShader = {
+    uniforms: { tDiffuse: { value: null }, exposure: { value: 1 }, vig: { value: 0.32 }, sat: { value: 1.08 }, contrast: { value: 1.06 }, shadowTint: { value: new T.Vector3(0.0, 0.012, 0.025) }, highTint: { value: new T.Vector3(1.03, 1.0, 0.95) } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+    fragmentShader: [
+      'uniform sampler2D tDiffuse; uniform float exposure; uniform float vig; uniform float sat; uniform float contrast; uniform vec3 shadowTint; uniform vec3 highTint; varying vec2 vUv;',
+      'vec3 RRTAndODTFit(vec3 v){ vec3 a = v*(v+0.0245786)-0.000090537; vec3 b = v*(0.983729*v+0.4329510)+0.238081; return a/b; }',
+      'vec3 aces(vec3 c){ const mat3 i = mat3(vec3(0.59719,0.07600,0.02840),vec3(0.35458,0.90834,0.13383),vec3(0.04823,0.01566,0.83777)); const mat3 o = mat3(vec3(1.60475,-0.10208,-0.00327),vec3(-0.53108,1.10813,-0.07276),vec3(-0.07367,-0.00605,1.07602)); c *= exposure/0.6; c = i*c; c = RRTAndODTFit(c); c = o*c; return clamp(c,0.0,1.0); }',
+      'vec3 toSRGB(vec3 c){ return mix(c*12.92, 1.055*pow(c, vec3(1.0/2.4))-0.055, step(0.0031308, c)); }',
+      'void main(){ vec3 c = aces(texture2D(tDiffuse, vUv).rgb); float l = dot(c, vec3(0.2126,0.7152,0.0722));',
+      ' c = mix(vec3(l), c, sat); c += shadowTint*(1.0-smoothstep(0.0,0.35,l)); c *= mix(vec3(1.0), highTint, smoothstep(0.35,1.0,l));',
+      ' vec3 s = toSRGB(clamp(c,0.0,1.0)); s = clamp((s-0.5)*contrast+0.5, 0.0, 1.0);',
+      ' float d = length((vUv-0.5)*vec2(1.0,0.8)); s *= 1.0 - vig*smoothstep(0.35, 0.85, d); gl_FragColor = vec4(s,1.0); }'
+    ].join('\n')
+  };
+  function setupComposer() {
+    if (!T.EffectComposer || !T.RenderPass || !T.ShaderPass || !T.UnrealBloomPass) return;
+    try {
+      var size = renderer.getDrawingBufferSize(new T.Vector2());
+      FX.rt = new T.WebGLRenderTarget(size.x, size.y, { type: T.HalfFloatType, samples: mobile ? 2 : 4 });
+      FX.composer = new T.EffectComposer(renderer, FX.rt);
+      FX.composer.addPass(new T.RenderPass(scene, camera));
+      FX.bloom = new T.UnrealBloomPass(new T.Vector2(size.x / 2, size.y / 2), 0.55, 0.45, 0.9);
+      FX.composer.addPass(FX.bloom);
+      FX.grade = new T.ShaderPass(GradeShader); FX.grade.material.toneMapped = false;
+      FX.composer.addPass(FX.grade);
+    } catch (e) { FX.composer = null; }
+  }
+
+  // ---------- רמות איכות למחשב ולטלפון ----------
+  var TIERS = [
+    { pr: 1.0, post: false, bloom: false, shadow: false, beams: false, grass: 1200 },
+    { pr: 1.25, post: true, bloom: false, shadow: true, beams: true, grass: 2600 },
+    { pr: 1.5, post: true, bloom: true, shadow: true, beams: true, grass: 4500 },
+    { pr: 2.0, post: true, bloom: true, shadow: true, beams: true, grass: 9000 }
+  ];
+  function setTier(t, why) {
+    t = Math.max(0, Math.min(3, t)); var prev = FX.tier; FX.tier = t; var c = TIERS[t];
+    if (!XR.on) {
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, c.pr));
+      var wantShadow = c.shadow;
+      if (renderer.shadowMap.enabled !== wantShadow) {
+        renderer.shadowMap.enabled = wantShadow; if (LIGHTS.key) LIGHTS.key.castShadow = wantShadow; if (sun) sun.castShadow = wantShadow;
+        scene.traverse(function (o) { if (o.material) [].concat(o.material).forEach(function (m) { m.needsUpdate = true; }); });
+      }
+      if (XR.blob) XR.blob.visible = !wantShadow && mode === 'shop';
+      resize();
+    }
+    if (FX.bloom) FX.bloom.enabled = c.bloom;
+    FX.beams.forEach(function (b) { b.visible = c.beams; }); if (FX.dust) FX.dust.visible = c.beams;
+    if (FX.grass) FX.grass.count = Math.min(FX.grassMax, c.grass);
+    try { localStorage.setItem('dw-tier', String(t)); } catch (e) { }
+    if (why && prev !== t && window.__toast) window.__toast(t < prev ? 'הורדתי את רמת הגרפיקה כדי שהמשחק ירוץ חלק' : 'העליתי את רמת הגרפיקה');
+    drawOverlay();
+  }
+  function initTier() {
+    FX.defTier = mobile ? 2 : 3;
+    var saved = null; try { saved = localStorage.getItem('dw-tier'); } catch (e) { }
+    FX.tier = saved !== null && saved !== '' ? Math.min(FX.defTier, +saved) : FX.defTier;
+    if (/[?&]q=([0-3])/.test(location.search)) FX.tier = +RegExp.$1;
+    setTier(FX.tier, false);
+  }
+  function watchFps(raw) {
+    if (XR.on || document.hidden || raw <= 0 || raw > 0.5) return;
+    FX.ft = FX.ft ? FX.ft * 0.94 + raw * 1000 * 0.06 : raw * 1000; FX.fps = 1000 / FX.ft;
+    FX.warm += raw; if (FX.warm < 2.5) return;
+    if (FX.fps < 48) { FX.slowT += raw; FX.fastT = 0; } else { FX.slowT = Math.max(0, FX.slowT - raw * 0.5); }
+    if (FX.fps > 57) FX.fastT += raw; else FX.fastT = 0;
+    if (FX.slowT > 3 && FX.tier > 0) { FX.slowT = 0; FX.warm = 0; FX.downThisSession = true; setTier(FX.tier - 1, true); }
+    else if (FX.fastT > 10 && FX.tier < FX.defTier && !FX.downThisSession) { FX.fastT = 0; FX.warm = 0; setTier(FX.tier + 1, true); }
+  }
+  function resetWarm() { FX.warm = 0; FX.slowT = 0; FX.fastT = 0; }
+  // מונה FPS במסך: ‎?fps בכתובת, או שלוש לחיצות על הלוגו
+  function drawOverlay() {
+    if (!FX.overlay) return;
+    FX.overlay.textContent = Math.round(FX.fps || 0) + ' FPS · ' + (FX.ft || 0).toFixed(1) + 'ms · Q' + FX.tier + ' · ' + (renderer.info.render.calls || 0) + ' draws';
+    FX.overlay.style.color = (FX.fps || 0) >= 55 ? '#7dff9a' : (FX.fps || 0) >= 40 ? '#ffd166' : '#ff6b6b';
+  }
+  function toggleOverlay() {
+    if (FX.overlay) { FX.overlay.remove(); FX.overlay = null; try { localStorage.removeItem('dw-fps2d'); } catch (e) { } return; }
+    var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:99;font:700 12px monospace;background:rgba(10,12,15,.82);padding:5px 8px;border-radius:8px;pointer-events:none;direction:ltr';
+    document.body.appendChild(d); FX.overlay = d; try { localStorage.setItem('dw-fps2d', '1'); } catch (e) { } drawOverlay();
+  }
+  function buildFX() {
+    makeDrawers(); makeGlowAndBeams(); makeGrass(); mergeStatic(shopG, [mm, turnM]);
+    setupComposer(); initTier();
+    try { if (/[?&]fps/.test(location.search) || localStorage.getItem('dw-fps2d')) toggleOverlay(); } catch (e) { }
+    var logo = document.querySelector('#hudbar .logo'), taps = [];
+    if (logo) logo.addEventListener('click', function () { var t = performance.now(); taps = taps.filter(function (x) { return t - x < 900; }); taps.push(t); if (taps.length >= 3) { taps = []; toggleOverlay(); } });
+  }
+  function renderFrame() {
+    FX.time.value = tNow;
+    var useComposer = FX.composer && !XR.on && TIERS[FX.tier].post && !window.__record;
+    if (useComposer) { FX.grade.uniforms.exposure.value = renderer.toneMappingExposure; FX.composer.render(); }
+    else renderer.render(scene, camera);
+  }
 
   // ================= מצב VR (WebXR) =================
   // גרסה 3: ביצועים קודם (בלי צללים, חומרים קלים, ציור התפריט רק כשמשהו משתנה), ואז נוחות.
@@ -1399,7 +1645,7 @@ var W3 = (function () {
   function liteMat(m) {
     var c = liteCache.get(m);
     if (!c) {
-      c = new T.MeshStandardMaterial({ map: m.map, color: m.color, roughness: Math.min(1, m.roughness + 0.05), metalness: m.metalness, envMapIntensity: m.envMapIntensity, transparent: m.transparent, opacity: m.opacity, side: m.side, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, emissiveMap: m.emissiveMap, depthWrite: m.depthWrite });
+      c = new T.MeshStandardMaterial({ map: m.map, normalMap: m.normalMap, normalScale: m.normalScale, roughnessMap: m.roughnessMap, color: m.color, roughness: Math.min(1, m.roughness + 0.05), metalness: m.metalness, envMapIntensity: m.envMapIntensity, transparent: m.transparent, opacity: m.opacity, side: m.side, emissive: m.emissive, emissiveIntensity: m.emissiveIntensity, emissiveMap: m.emissiveMap, depthWrite: m.depthWrite });
       c.userData = m.userData; liteCache.set(m, c);
     }
     return c;
@@ -1685,6 +1931,8 @@ var W3 = (function () {
     if (q >= 1) { lambertify(shopG, false); lambertify(fieldG, false); if (LIGHTS.hemi) LIGHTS.hemi.intensity = 0.9; }
     if (q >= 2) { lambertify(scene, true); if (LIGHTS.hemi) LIGHTS.hemi.intensity = 1.2; }
     if (q === 0 && LIGHTS.hemi) LIGHTS.hemi.intensity = XR.liteOn ? 0.4 : 0.15;
+    FX.beams.forEach(function (b) { b.visible = q === 0 && b !== FX.windowBeam; }); if (FX.dust) FX.dust.visible = q === 0;
+    if (FX.grass) FX.grass.count = Math.min(FX.grassMax, [500, 300, 150][q] || 150);
     try { localStorage.setItem('dw-vrq', String(q)); } catch (e) { }
     if (announce) { XR.qMsg = q >= 2 ? 'הורדתי עוד את האיכות כדי שירוץ חלק' : 'הורדתי מעט את האיכות כדי שירוץ חלק'; XR.qMsgT = tNow + 5; XR.dirty = true; }
   }
@@ -1750,7 +1998,7 @@ var W3 = (function () {
       XR.rig.position.set(0, 0, 0); XR.rig.rotation.set(0, 0, 0); XR.rig.add(camera);
       XR.frames = 0; XR.needRecenter = true; XR.dirty = true;
       if (turnM) turnM.position.z = benchZ();
-      setLite(true); applyQuality(savedQuality(), false); skyCube(); precompile(); XR.ft = 0; XR.fps = 0; XR.slowT = 0;
+      setLite(true); applyQuality(savedQuality(), false); if (FX.dust) FX.dust.material.uniforms.uScale.value = 900; skyCube(); precompile(); XR.ft = 0; XR.fps = 0; XR.slowT = 0;
       try { if (localStorage.getItem('dw-fps') && !XR.fpsOn) setTimeout(toggleFps, 1500); } catch (e) { }
       if (drone && mode === 'shop') placeDroneOnBench();
       if (mode === 'field') { sky.visible = false; scene.background = XR.skyTex; }
@@ -1759,7 +2007,7 @@ var W3 = (function () {
     renderer.xr.addEventListener('sessionend', function () {
       XR.on = false; controls.enabled = true; XR.panel.visible = false; XR.tele.visible = false; XR.guide.visible = false;
       XR.rig.remove(camera); XR.rig.position.set(0, 0, 0); XR.rig.rotation.set(0, 0, 0);
-      unlambert(scene); setLite(false); sky.visible = true; if (XR.fpsOn) { XR.fpsOn = false; XR.fpsMesh.visible = false; } if (mode === 'field') scene.background = null;
+      unlambert(scene); setLite(false); if (FX.dust) FX.dust.material.uniforms.uScale.value = 300; setTier(FX.tier, false); sky.visible = true; if (XR.fpsOn) { XR.fpsOn = false; XR.fpsMesh.visible = false; } if (mode === 'field') scene.background = null;
       if (turnM) turnM.position.z = benchZ();
       if (drone && mode === 'shop') placeDroneOnBench();
       if (XR.saved) { camera.position.copy(XR.saved.p); controls.target.copy(XR.saved.t); controls.update(); }
@@ -1867,7 +2115,7 @@ var W3 = (function () {
 
   return {
     init: init, vrPulse: function (v, ms) { vrPulse(v, ms); },
-    vrKit: function () { return { makeHand: makeHand, makeDrill: makeDrill, curlHand: curlHand, drawPanel: drawPanel, collectUI: collectUI, setLite: setLite, precompile: precompile, skyCube: skyCube, recenter: recenter, update: updateXR, applyQuality: applyQuality, toggleFps: toggleFps, XR: XR, scene: scene, T: T }; },
+    vrKit: function () { return { makeHand: makeHand, makeDrill: makeDrill, curlHand: curlHand, drawPanel: drawPanel, collectUI: collectUI, setLite: setLite, precompile: precompile, skyCube: skyCube, recenter: recenter, update: updateXR, applyQuality: applyQuality, toggleFps: toggleFps, FX: FX, setTier: setTier, XR: XR, scene: scene, T: T }; },
     handDrill: function () { var g = new T.Group(), h = makeHand(false); curlHand(h, 0.5, 1, true); g.add(h); var d = makeDrill(); g.add(d); g.userData.drill = d; scene.add(g); return g; }, setDrone: setDrone, frameBench: frameBench, focusPoint: focusPoint, showProbes: showProbes,
     setMeter: setMeter, startFlight: startFlight, endFlight: endFlight, smokeAt: smokeAt, sparkAt: sparkAt,
     motorWorld: motorWorld, tweenCam: tweenCam,
@@ -1954,6 +2202,7 @@ var W3 = (function () {
     var el = $('#toast'); el.textContent = t; el.className = 'show ' + (kind || '');
     clearTimeout(toast.h); toast.h = setTimeout(function () { el.className = ''; }, 3200);
   }
+  window.__toast = function (t) { toast(t); };
   function hud() {
     $('#money').textContent = fmt(S.money) + ' ₪';
     $('#rep').textContent = S.rep;
